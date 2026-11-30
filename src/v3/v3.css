@@ -415,12 +415,14 @@ button.v3-alert { display: flex; flex-direction: column; align-items: flex-start
 .v3-gate-card.is-primary::after, .v3-submit.is-glossy::after { content: ""; position: absolute; inset: 0 0 50% 0; background: linear-gradient(180deg, rgba(255,255,255,.10), rgba(255,255,255,0)); pointer-events: none; }
 .v3-gate-card.is-primary .v3-gate-t, .v3-gate-card.is-primary .t-meta, .v3-gate-card.is-primary > svg { color: #fff; }
 .v3-gate-card.is-primary .setup-icon { background: rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.35); }
-/* Yükleniyor: seçeneklerin yerinde üç iskelet kart; oturum gelince düzen zıplamaz. Yükseklikler 360 ve 390 px'te ölçülen kartlardır:
-   iki seçenekte alt metin iki satıra iner (90 px), toplam 72 + 90 + 72 + 2 × 12 = 258 px. İlk çocuk gizli durum metni olduğundan nth-of-type. */
-.v3-gate-skel { display: block; height: 72px; border-radius: var(--r-card); background: var(--fill); }
-.v3-gate-skel:nth-of-type(2) { height: 90px; }
-@keyframes gate-pulse { from { opacity: 1; } to { opacity: .55; } }
-@media (prefers-reduced-motion: no-preference) { .v3-gate-skel { animation: gate-pulse 1.2s ease-in-out infinite alternate; } }
+/* Yükleniyor: seçeneklerin yerinde ortalı dönen çark ve görünür durum metni. Alan, 360 ve 390 px'te ölçülen kartların toplamı
+   kadardır (72 + 90 + 72 + 2 × 12 = 258 px); oturum gelince düzen zıplamaz. Hareket azaltılmışsa çark dönmez, sabit yay kalır. */
+.v3-gate-wait { min-height: 258px; align-items: center; justify-content: center; }
+.v3-gate-spin { display: flex; flex-direction: column; align-items: center; gap: 12px; color: var(--label2-t); }
+.v3-spinner { display: block; width: 40px; height: 40px; border-radius: 50%; border: 3.5px solid var(--fill); border-top-color: var(--blue); }
+@keyframes gate-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: no-preference) { .v3-spinner { animation: gate-spin .8s linear infinite; } }
+@media (forced-colors: active) { .v3-spinner { border-color: CanvasText; border-top-color: Highlight; } }
 .v3-submit.is-glossy { position: relative; overflow: hidden; background: var(--gate-btn-grad); box-shadow: var(--sh-btn); transition: transform .12s ease; }
 .v3-submit.is-glossy:active:not(:disabled) { transform: scale(.98); }
 .v3-submit.is-glossy:disabled { opacity: 1; background: var(--fill); color: var(--label2-t); box-shadow: none; }

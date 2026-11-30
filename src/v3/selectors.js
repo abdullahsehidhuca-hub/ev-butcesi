@@ -9,7 +9,7 @@ import {
   assetsSummary, goalProgress, emergencyFundTarget, ratesOf, addInstallmentPurchase, splitInstallments, installmentLoad,
   payMethodsOf, accountPayMethod, DEFAULT_PAY_METHODS
 } from "../core/index.js";
-import { isExpenseAccount, groupOf } from "./setupGuide.js";
+import { isExpenseAccount, isSavingsAccount, groupOf } from "./setupGuide.js";
 
 const payDayOf = state => state.settings?.payDay || 1;
 const DAY = 86400000;
@@ -49,7 +49,9 @@ export function paymentsOf(state, period) {
     date: i.dueDate || start, amount: i.paid && i.settled ? i.paid : i.planned,
     paid: i.settled && !i.auto, auto: i.auto, open: i.open, index: i.index, total: i.total,
     // Otomatik çekimin kaynağı: kredi kartı (ekstreye yazılır) ya da banka hesabındaki talimat.
-    bankAuto: !!i.auto && state.accounts[i.accountId]?.type !== "credit"
+    bankAuto: !!i.auto && state.accounts[i.accountId]?.type !== "credit",
+    // actual: kaleme gerçek ödeme girildi (otomatik çekimin yerini alır); variableAmount: tutar her dönem değişir, plan tahminidir.
+    actual: i.paid > 0, variableAmount: !!state.obligations[i.obligationId]?.variableAmount
   }));
   for (const c of s.cards) {
     if (c.charges <= 0) continue;
@@ -269,19 +271,29 @@ export function closeCandidate(state, today) {
   return null;
 }
 
+// Bütçe hesabı: gelir tarafındaki TL banka ve nakit hesapları. Birikim ve gider takibi hesapları, kartlar, döviz ve altın hariç.
+export const isBudgetAccount = a => !!a && a.type !== "credit" && a.currency === "TRY" && !isSavingsAccount(a) && !isExpenseAccount(a);
+// Talimatlı banka ödemesi ödeme gününe kadar hesaptan düşmemiştir (src/core/accounts.js autoCharges): o güne kadar bloke sayılır.
+const bankAutoPending = (it, today) => !!today && it.bankAuto && !it.actual && it.date > today;
+
 // Başlık dökümü (eski uygulamadaki "Bankadaki tutar / Bloke edilen tutar" karşılığı).
-// bank: uygulamanın kayıtlarına göre banka ve nakit hesaplarda olması gereken para; bankadaki gerçek
-// bakiyeyle karşılaştırılarak eksik ya da hatalı kayıt yakalanır. blocked: bu dönem bu hesaplardan
-// çıkacak ama henüz çıkmamış ödemeler (düzenli ödemeler + kart ekstresi). Karttan otomatik çekilenler hariç.
+// bank: uygulamanın kayıtlarına göre bütün TL banka ve nakit hesaplarda olması gereken para; bankadaki gerçek
+// bakiyeyle karşılaştırılarak eksik ya da hatalı kayıt yakalanır. budget: yalnız bütçe hesaplarının toplamı (isBudgetAccount);
+// Özet'te bu gösterilir, çünkü birikim ve gider takibi hesaplarındaki para harcanabilir bütçe değildir.
+// blocked: bu dönem çıkacak ama henüz çıkmamış ödemeler (düzenli ödemeler + kart ekstresi + günü gelmemiş banka talimatları).
+// Karttan otomatik çekilenler hariç: tutarları kart ekstresinin içindedir. afterBlocked: bütçe hesapları − bloke.
 export function balanceView(state, today) {
   const o = overview(state, today);
   const banks = Object.values(state.accounts)
     .filter(a => a.type !== "credit" && a.currency === "TRY")
-    .map(a => ({ id: a.id, name: a.name, type: a.type, balance: balanceOf(state, a.id, today), lastCheck: (a.reconciliations || []).at(-1) || null }));
+    .map(a => ({ id: a.id, name: a.name, type: a.type, budget: isBudgetAccount(a), balance: balanceOf(state, a.id, today), lastCheck: (a.reconciliations || []).at(-1) || null }));
   const bank = sum(banks.map(b => b.balance));
-  const blockedItems = paymentsOf(state, o.period).filter(i => !i.paid && !i.auto && i.open > 0);
+  const budget = sum(banks.filter(b => b.budget).map(b => b.balance));
+  const blockedItems = paymentsOf(state, o.period)
+    .filter(i => !i.paid && ((!i.auto && i.open > 0) || bankAutoPending(i, today)))
+    .map(i => i.auto ? { ...i, open: i.amount } : i);
   const blocked = sum(blockedItems.map(i => i.open));
-  return { available: o.safe, bank, banks, blocked, blockedItems, afterBlocked: bank - blocked, bar: o.salaryBar, period: o.period, summary: o.summary };
+  return { available: o.safe, bank, budget, banks, blocked, blockedItems, afterBlocked: budget - blocked, bar: o.salaryBar, period: o.period, summary: o.summary };
 }
 
 // Hesap bakiyeleri ve TL hesapların toplamı (kredi kartı borcu eksi olarak düşer).
@@ -290,16 +302,20 @@ export function accountsView(state, today) {
   return { list, total: sum(list.filter(a => a.currency === "TRY").map(a => a.balance)) };
 }
 
-// Ödemeler ekranı: seçili dönemin kalemleri, maaştan önce / sonra.
-export function paymentsView(state, period) {
-  const items = paymentsOf(state, period);
+// Ödemeler ekranı: seçili dönemin kalemleri, maaştan önce / sonra. today verilirse günü gelmemiş banka talimatları
+// "kalan" toplamına girer (hesaptan henüz düşmediler); verilmezse yalnız işaret bekleyen kalemler kalandır.
+// Günü geçmiş talimat hesaptan düşmüştür (açılış tarihinden önceki günse açılış bakiyesinde ödenmiş sayılır, accounts.js
+// autoCharges); gerçek tutarı girilmiş talimat da ödenmiştir. İkisi de ekranda ödendi görünür.
+export function paymentsView(state, period, today = null) {
+  const items = paymentsOf(state, period).map(i => today && i.bankAuto && (i.actual || i.date <= today) ? { ...i, paid: true } : i);
   const payDay = payDayOf(state);
   const next = nextPeriod(period);
   const inc = occurrencesIn(state, next).find(o => o.kind === "income");
   const salary = inc ? (inc.dueDate || periodRange(next, payDay).start) : periodRange(next, payDay).start;
   // Karttan otomatik çekilen kalem (oto) toplama girmez: tutarı kart ekstresinin içinde ödenir, iki kez sayılırdı.
-  const total = sum(items.filter(i => !i.auto).map(i => i.amount));
-  const open = sum(items.map(i => i.open));
+  // Banka talimatı ise ekstreye girmez; kendi tutarıyla toplamdadır.
+  const total = sum(items.filter(i => !i.auto || i.bankAuto).map(i => i.amount));
+  const open = sum(items.map(i => bankAutoPending(i, today) ? i.amount : i.open));
   return {
     period, salary, total, open, paidCount: items.filter(i => i.paid).length, count: items.length,
     before: items.filter(i => i.date < salary), after: items.filter(i => i.date >= salary)

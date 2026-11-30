@@ -183,7 +183,8 @@ export default function BakiyeSheet({ state, commit, today, onClose, onToast, on
                 {checking === a.id && account && <Check state={state} commit={commit} today={today} account={account} onDone={msg => { setChecking(null); if (msg) onToast(msg); }} />}
               </div>
             ))}
-            <Line label="Toplam" value={fmt(v.bank)} strong />
+            <Line label="Bütçe hesapları toplamı" value={fmt(v.budget)} strong />
+            {v.bank !== v.budget && <Line label="Tüm hesaplar toplamı" value={fmt(v.bank)} />}
             <Line label="Bloke edilen tutar" value={fmt(-v.blocked)} tone="c-orange"
               note={v.blockedItems.length ? `Bu dönem bu hesaplardan çıkacak: ${v.blockedItems.map(i => `${i.name} ${fmt(i.open)}`).join(" · ")}` : "Bu dönem çıkacak ödeme kalmadı"} />
             <div className="sum-line"><Line label="Bloke sonrası bankada kalan" value={fmt(v.afterBlocked)} strong tone={v.afterBlocked < 0 ? "c-red" : undefined} /></div>

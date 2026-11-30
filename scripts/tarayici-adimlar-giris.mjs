@@ -18,8 +18,10 @@ export default async function ({ click, type, check, has, sleep, evalJs, failure
     if (o.primary !== primary) failures.push(`parlak kart sayısı ${o.primary}: ${name}`);
   };
   const net = async name => {
-    const n = await evalJs("performance.getEntriesByType('resource').map(e => e.name).filter(u => /firebase|googleapis|firebaseio/.test(u)).length");
-    console.log(`  ağ (${name}): firebase isteği ${n}`); if (n) failures.push(`firebase isteği: ${name}`);
+    // Yalnız dışarıya giden istekler sayılır; geliştirme sunucusundan gelen firebase modül dosyaları sunucu isteği değildir.
+    const urls = await evalJs("performance.getEntriesByType('resource').map(e => e.name).filter(u => !u.startsWith(location.origin) && /firebase|googleapis|firebaseio|identitytoolkit/.test(u)).join(' ')");
+    const n = urls ? urls.split(" ").length : 0;
+    console.log(`  ağ (${name}): firebase isteği ${n}${n ? ` · ${urls}` : ""}`); if (n) failures.push(`firebase isteği: ${name}`);
   };
 
   await check("Test ekranları");
@@ -67,27 +69,30 @@ export default async function ({ click, type, check, has, sleep, evalJs, failure
   await net("giris");
 
   // Bütçesi olmayan üye hesabı
-  // Yükleniyor: seçeneklerin yerinde üç iskelet kart, tıklanabilir kart yok; alan yüksekliği giriş ekranınınkiyle yakın.
+  // Yükleniyor: seçeneklerin yerinde dönen çark ve görünür durum metni, tıklanabilir kart ve iskelet yok; alan kartlarla aynı (258 px).
   await open("yukleniyor"); await check("Giriş ekranı · yükleniyor");
-  const sk = JSON.parse(await evalJs("JSON.stringify({ skel: document.querySelectorAll('.v3-gate-skel').length, card: document.querySelectorAll('.v3-gate-card').length, status: document.querySelector('.v3-gate-cards [role=status]')?.textContent, area: Math.round(document.querySelector('.v3-gate-cards')?.getBoundingClientRect().height || 0) })"));
-  console.log("  iskelet:", JSON.stringify(sk));
-  if (sk.skel !== 3 || sk.card !== 0) failures.push("yükleniyor: iskelet kartlar");
-  if (sk.status !== "Ev Bütçesi açılıyor…") failures.push("yükleniyor: durum metni");
-  if (Math.abs(sk.area - 258) > 8) failures.push(`yükleniyor: iskelet alanı ${sk.area} px, kartlar 258 px`);
+  const sk = JSON.parse(await evalJs("(() => { const sp = document.querySelector('.v3-gate-wait .v3-spinner'); const st = document.querySelector('.v3-gate-cards [role=status]'); return JSON.stringify({ spin: !!sp, anim: sp ? getComputedStyle(sp).animationName : '', skel: document.querySelectorAll('.v3-gate-skel').length, card: document.querySelectorAll('.v3-gate-card').length, status: st?.textContent, visible: st ? st.getBoundingClientRect().height > 0 && !st.classList.contains('visually-hidden') : false, area: Math.round(document.querySelector('.v3-gate-cards')?.getBoundingClientRect().height || 0) }); })()"));
+  console.log("  çark:", JSON.stringify(sk));
+  if (!sk.spin || sk.skel || sk.card) failures.push("yükleniyor: çark yok ya da kart/iskelet var");
+  if (sk.anim !== "gate-spin") failures.push(`yükleniyor: çark animasyonu ${sk.anim}`);
+  if (sk.status !== "Ev Bütçesi açılıyor…" || !sk.visible) failures.push("yükleniyor: görünür durum metni");
+  if (Math.abs(sk.area - 258) > 8) failures.push(`yükleniyor: çark alanı ${sk.area} px, kartlar 258 px`);
   await sleep(5200); if ((await evalJs("document.querySelectorAll('.v3-gate-card').length")) !== 0) failures.push("yükleniyor: 5 sn sonra giriş ekranına geçti");
 
   await open("butcesiz"); await check("Bütçesi olmayan"); await cards("bütçesiz", 1);
   console.log(await click("Kısa süreli bütçe kur")); await sleep(300);
   await has("test ekranlarında açılmıyor", "Kısa süreli bütçe bildirimi");
   console.log(await click("Bütçe kurBirkaç")); await sleep(500);
-  await submit(); await has("Bütçenin adını ve kendi adınızı yazın", "Boş form hatası");
+  // Adınız alanı hesaptaki addan dolar; boş kalan yalnız bütçe adıdır.
+  await submit(); await has("Bütçenin adını yazın.", "Boş form hatası");
   console.log(await type("Bütçenin adı", "Deneme bütçesi")); console.log(await type("Adınız", "Deneme")); await submit(); await sleep(300);
   await has("Bütçeniz kuruldu", "Bütçe kuruldu"); await check("Bütçe kurulduktan sonra");
   await net("butcesiz");
 
   // Bütçe seçimi
   await open("secim"); await check("Bütçe seçimi"); await cards("seçim", 0);
-  console.log(await click("Yeni bütçe kur")); await sleep(500); await has("Bütçenin adı", "Yeni bütçe kur çekmecesi");
+  console.log(await click("Yeni bütçe kur")); await sleep(500); // Etiketler büyük harfle çizilir (innerText); metin textContent'ten denetlenir.
+  if (!(await evalJs("[...document.querySelectorAll('.v3-label')].some(l => l.textContent === 'Bütçenin adı')"))) failures.push("Yeni bütçe kur çekmecesi"); else console.log("  ✔ Yeni bütçe kur çekmecesi");
   console.log(await click("Vazgeç")); await sleep(400);
   console.log(await click("İş yeri bütçesi")); await sleep(600); await has("Serbest", "Seçimden sonra uygulama");
 

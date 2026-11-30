@@ -90,12 +90,13 @@ test("CSV her işlem için bir satır ve başlık içerir", () => {
 import { balanceView } from "../src/v3/selectors.js";
 import { reconcile, adjustBalance, balanceOf } from "../src/core/index.js";
 
-test("Başlık dökümü: kullanılabilir = safeToSpend; bloke yalnız açık, otomatik olmayan kalemler", () => {
+test("Başlık dökümü: kullanılabilir = safeToSpend; bloke açık kalemler ve günü gelmemiş banka talimatları, karttan otomatikler hariç", () => {
   const v = balanceView(state, SAMPLE_TODAY);
   const o = overview(state, SAMPLE_TODAY);
   assert.equal(v.available, o.safe);
-  assert.equal(v.afterBlocked, v.bank - v.blocked);
-  assert.ok(v.blockedItems.every(i => i.open > 0 && !i.auto && !i.paid));
+  assert.equal(v.afterBlocked, v.budget - v.blocked);
+  assert.ok(v.budget <= v.bank);
+  assert.ok(v.blockedItems.every(i => i.open > 0 && !i.paid && (!i.auto || (i.bankAuto && i.date > SAMPLE_TODAY))));
   assert.ok(v.banks.every(a => state.accounts[a.id].type !== "credit"));
 });
 
@@ -161,4 +162,65 @@ test("Tüm işlemler: kategori süzgeci yalnız o kategorinin kayıtlarını lis
   assert.ok(market.every(t => t.categoryId === "market"));
   const none = transactionsView(state, { categoryId: "_none" }).list;
   assert.ok(none.every(t => t.categoryId == null && t.type === "expense"));
+});
+
+import { emptyState, addAccount, addObligation, putRecord } from "../src/core/index.js";
+
+// Küçük kurulum: bütçe hesabı 100.000 ₺, birikim 50.000 ₺, bütçe hesabından 20'sinde talimatla ödenen, tutarı değişen elektrik.
+const mini = () => {
+  let s = { ...emptyState(), settings: { payDay: 1, defaultAccountId: "ana" } };
+  s = addAccount(s, { id: "ana", name: "Ana", type: "bank", currency: "TRY", purpose: "salary", opening: { date: "2026-11-01", balance: 10000000 } });
+  s = addAccount(s, { id: "bir", name: "Birikim", type: "bank", currency: "TRY", purpose: "savings", opening: { date: "2026-11-01", balance: 5000000 } });
+  s = addObligation(s, { id: "elk", kind: "fixed", name: "Elektrik", amount: 100000, currency: "TRY", accountId: "ana", startPeriod: "2026-11", dueDay: 20, autopayFrom: "2026-11", variableAmount: true });
+  return s;
+};
+
+test("Bütçe hesapları toplamı birikimi saymaz; talimatlı ödeme günü gelene kadar blokede ve kalan ödemede durur", () => {
+  const s = mini();
+  const v = balanceView(s, "2026-11-10");
+  assert.equal(v.bank, 15000000);
+  assert.equal(v.budget, 10000000);
+  assert.deepEqual(v.blockedItems.map(i => [i.name, i.open]), [["Elektrik", 100000]]);
+  assert.equal(v.afterBlocked, 10000000 - 100000);
+  const pv = paymentsView(s, "2026-11", "2026-11-10");
+  assert.equal(pv.total, 100000);
+  assert.equal(pv.open, 100000);
+  assert.ok(pv.before.concat(pv.after).every(i => i.variableAmount && !i.actual));
+  // Günü geçince hesaptan düşmüştür: bloke ve kalan ödeme sıfır, bütçe hesabı azalır.
+  const after = balanceView(s, "2026-11-25");
+  assert.equal(after.blocked, 0);
+  assert.equal(after.budget, 10000000 - 100000);
+  assert.equal(paymentsView(s, "2026-11", "2026-11-25").open, 0);
+  assert.equal(paymentsView(s, "2026-11", "2026-11-25").paidCount, 1);
+});
+
+test("Kurulumda 'yattı' denen ilk maaş dönemin geliri sayılır, açılış bakiyesine ikinci kez eklenmez", () => {
+  let s = mini();
+  s = addObligation(s, { id: "maas", kind: "income", name: "Maaş", amount: 4000000, currency: "TRY", accountId: "ana", startPeriod: "2026-11", dueDay: 1 });
+  s = putRecord(s, "transactions", { id: "t1", type: "income", date: "2026-11-10", amount: 4000000, currency: "TRY", accountId: "ana", categoryId: null, note: "Maaş", obligationId: "maas", period: "2026-11", inOpening: true, createdAt: "2026-11-10T10:00:00.000Z", createdBy: null });
+  assert.equal(balanceOf(s, "ana", "2026-11-10"), 10000000);
+  const sum = computePeriod(s, "2026-11");
+  assert.equal(sum.income.received, 4000000);
+  assert.equal(sum.income.expectedOpen, 0);
+  assert.equal(sum.obligations.items.find(i => i.obligationId === "maas").open, 0);
+});
+
+import { payObligation } from "../src/core/index.js";
+
+test("Hesabın açılışından önce düşen talimatın gerçek tutarı açılış bakiyesini ikinci kez düşürmez ama dönemin gideri olur", () => {
+  let s = { ...emptyState(), settings: { payDay: 1, defaultAccountId: "ana" } };
+  s = addAccount(s, { id: "ana", name: "Ana", type: "bank", currency: "TRY", purpose: "salary", opening: { date: "2026-11-25", balance: 10000000 } });
+  s = addObligation(s, { id: "elk", kind: "fixed", name: "Elektrik", amount: 100000, currency: "TRY", accountId: "ana", startPeriod: "2026-11", dueDay: 20, autopayFrom: "2026-11", variableAmount: true });
+  const now = new Date("2026-11-26T10:00:00.000Z");
+  // Açılış işareti yoksa gerçek tutar bakiyeden düşer (günü açılıştan sonra olan talimat böyle çalışır).
+  const plain = payObligation(s, "elk", "2026-11", { amount: 123400, accountId: "ana" }, { id: "p1", now }).state;
+  assert.equal(balanceOf(plain, "ana", "2026-11-26"), 10000000 - 123400);
+  // 20'si açılıştan (25'i) önce: tutar açılış bakiyesinde vardır; bakiye değişmez, gider ise dönemde gerçek tutarla sayılır.
+  const pre = payObligation(s, "elk", "2026-11", { amount: 123400, accountId: "ana", inOpening: true }, { id: "p2", now }).state;
+  assert.equal(balanceOf(pre, "ana", "2026-11-26"), 10000000);
+  const item = computePeriod(pre, "2026-11").obligations.items.find(i => i.obligationId === "elk");
+  assert.equal(item.paid, 123400);
+  assert.equal(item.cost, 123400);
+  assert.equal(item.open, 0);
+  assert.equal(paymentsView(pre, "2026-11", "2026-11-26").paidCount, 1);
 });

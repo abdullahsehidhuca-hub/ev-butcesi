@@ -21,8 +21,8 @@ export default async function ({ click, check, has, sleep, evalJs, shot, failure
   must(await evalJs("getComputedStyle(document.querySelector('.setup-mode')).boxShadow !== 'none'"), "Düzen kartında gölge var");
 
   await open("kategori"); await check("Sihirbaz adım 1"); await snap("2-adim1");
-  must(await count() === "Adım 1 / 7", "Adım 1 / 7 yazısı");
-  must(await evalJs("document.querySelectorAll('.setup-progress li').length === 7 && !!document.querySelector('.setup-progress .is-now')"), "Yedi parçalı ilerleme çubuğu");
+  must(await count() === "Adım 1 / 6", "Adım 1 / 6 yazısı");
+  must(await evalJs("document.querySelectorAll('.setup-progress li').length === 6 && !!document.querySelector('.setup-progress .is-now')"), "Altı parçalı ilerleme çubuğu");
   await has("Hoş geldiniz", "İlk adımda karşılama başlığı");
   must(!(await evalJs("!!document.querySelector('.setup-later')")), "Zorunlu adımda Şimdilik atla yok");
   must(await text(".setup-card .setup-primary") === "Hesap ekle", "Ana düğme Hesap ekle");
@@ -39,47 +39,51 @@ export default async function ({ click, check, has, sleep, evalJs, shot, failure
   await has("Bütçenizi nasıl takip edersiniz?", "İlk adımda Geri hesap düzenine döner");
   must(await evalJs("!!document.querySelector('.setup-back') && !!document.querySelector('.setup-mode.is-on')"), "Vazgeç üstte, seçili kart işaretli");
   console.log(await click("Vazgeç")); await sleep(400);
-  must(await count() === "Adım 1 / 7", "Vazgeç sihirbaza döndü");
+  must(await count() === "Adım 1 / 6", "Vazgeç sihirbaza döndü");
 
   await open("kart"); await check("Gelir adımı"); await snap("4-adim2");
-  must(await count() === "Adım 2 / 7", "Bütçe hesabı varken gelir adımı açılır");
+  must(await count() === "Adım 2 / 6", "Bütçe hesabı varken gelir adımı açılır");
   must(!(await evalJs("document.body.innerText.includes('Hoş geldiniz')")), "Sonraki adımlarda karşılama başlığı yok");
   must(await text(".setup-card .setup-primary") === "Gelir ekle", "Boş zorunlu adımda Devam yok");
   console.log(await click("Geri", ".setup-prev")); await sleep(500);
-  must(await count() === "Adım 1 / 7", "Geri önceki adıma döndü"); await snap("5-dolu-adim");
+  must(await count() === "Adım 1 / 6", "Geri önceki adıma döndü"); await snap("5-dolu-adim");
   must(await evalJs("document.querySelectorAll('.setup-items .li').length === 2"), "Dolu adımda kayıt ve ekleme satırı");
   must(await text(".setup-card .setup-primary") === "Devam", "Dolu adımda Devam");
   must(await onTop(".setup-items .setup-act"), "Kalem düğmesi açıkta");
   console.log(await click("Devam", ".setup-primary")); await sleep(500);
-  must(await count() === "Adım 2 / 7", "Devam sonraki adıma geçti");
+  must(await count() === "Adım 2 / 6", "Devam sonraki adıma geçti");
   must(await evalJs("document.activeElement?.id === 'setup-q'"), "Odak yeni adım başlığında");
 
   await open("ayri"); await check("Gider takibi adımı"); await snap("6-atla");
-  must(await count() === "Adım 4 / 7", "Gider takibi adım 4");
+  must(await count() === "Adım 4 / 6", "Gider takibi adım 4");
   await has("İsteğe bağlı", "İsteğe bağlı rozeti");
   await has("Gider takibi hesaplarını daha sonra Ayarlar'dan ekleyebilirsiniz.", "Atla altında sonradan ekleme cümlesi");
   must(!(await evalJs("document.body.innerText.includes('Ayrı hesap açmayacağım')")), "Eski onay kutusu kalktı");
   must(await onTop(".setup-later"), "Şimdilik atla açıkta");
   console.log(await click("Şimdilik atla", ".setup-later")); await sleep(500);
-  must(await count() === "Adım 5 / 7", "Atla sonraki adıma geçti");
+  must(await count() === "Adım 5 / 6", "Atla sabit giderler adımına geçti");
   must(await evalJs("document.querySelectorAll('.setup-progress .is-skipped').length === 1"), "Atlanan parça gri");
+  await has("Kira, aidat ya da fatura gibi düzenli çıkan giderleri buradan ekleyebilirsiniz.", "Birleşik sabit giderler adımı"); await snap("7-sabit");
+  must(await text(".setup-card .setup-primary") === "Sabit gider ekle", "Sabit giderde kategori önkoşulu yok");
+  await has("Sabit giderleri daha sonra Ayarlar'dan ekleyebilirsiniz.", "Sabit gider atla cümlesi");
   console.log(await click("Şimdilik atla", ".setup-later")); await sleep(500);
-  console.log(await click("Şimdilik atla", ".setup-later")); await sleep(500);
-  must(await count() === "Adım 7 / 7", "Sabit ödeme adımına gelindi");
-  await has("Sabit ödeme eklemek için önce bir kategori gerekir.", "Sabit ödeme kilitli"); await snap("7-kilitli");
-  must(await text(".setup-card .setup-primary") === "Sabit gider kategorisi ekle", "Kilitli kartta kategori ekle düğmesi");
+  must(await count() === "Adım 6 / 6", "Değişken gider kategorileri son adım");
   console.log(await click("Şimdilik atla", ".setup-later")); await sleep(500);
   await has("Kurulum özeti", "Son adımdan sonra özet"); await snap("8-ozet");
-  must(await evalJs("[...document.querySelectorAll('.setup-sum-row')].filter(b => b.textContent.includes('Atlandı. Şimdi ekleyebilirsiniz.')).length === 4"), "Dört atlanan adım");
+  must(await evalJs("[...document.querySelectorAll('.setup-sum-row')].filter(b => b.textContent.includes('Atlandı. Şimdi ekleyebilirsiniz.')).length === 3"), "Üç atlanan adım");
   console.log(await click("Kredi kartları", ".setup-sum-row")); await sleep(500);
-  must(await count() === "Adım 3 / 7", "Özet satırı adıma götürür");
+  must(await count() === "Adım 3 / 6", "Özet satırı adıma götürür");
   // Atlamalar kayıtlıdır: yeniden açılışta ilk açık adım kalmadığı için özet açılır.
   await evalJs("location.reload()"); await sleep(2200);
-  must(await count() === "3 / 7 adım tamamlandı", "Yeniden açılışta atlanan adımlar geçilir, özet açılır");
+  must(await count() === "3 / 6 adım tamamlandı", "Yeniden açılışta atlanan adımlar geçilir, özet açılır");
 
-  await open("kilitli"); await check("Kilitli senaryo");
-  must(await count() === "Adım 7 / 7", "Kilitli senaryo sabit ödemede açılır");
-
+  // Sabit gider çekmecesi: kategori sorulmaz, son ödeme günü isteğe bağlı, tekrar seçimi ve değişen tutar işareti var.
+  await open("sabit"); await check("Sabit giderler adımı");
+  must(await count() === "Adım 5 / 6", "Sabit senaryo sabit giderlerde açılır");
+  console.log(await click("Sabit gider ekle", ".setup-primary")); await sleep(500);
+  must(!(await evalJs("[...document.querySelectorAll('.v3-label')].some(l => l.textContent === 'Kategori')")), "Kurulumda kategori sorulmaz");
+  must(await evalJs("[...document.querySelectorAll('.v3-label')].some(l => l.textContent === 'Son ödeme günü (isteğe bağlı)')"), "Son ödeme günü isteğe bağlı"); await has("Belirtmezseniz ödeme dönemin ilk gününe yazılır."); await has("Yalnız bir kez"); await has("Tutarı her dönem değişiyor");
+  await snap("7b-sabit-cekmece");
   await open("basla"); await check("Kurulum özeti"); await snap("9-basla");
   must(await evalJs("!document.querySelector('.setup-start').disabled"), "Başla açık");
   must(!(await evalJs("!!document.getElementById('setup-start-why')")), "İpucu yok");

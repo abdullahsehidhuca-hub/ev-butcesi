@@ -15,7 +15,7 @@ const INVITES = {
 const person = (email, verified) => ({ uid: `test-${email}`, email, displayName: "Test üye", emailVerified: verified });
 const budgetsOf = email => email === MEMBER_EMAIL ? [MAIN] : [MAIN, WORK];
 
-// start: loading · signedOut · noFamily · choose · synced. loading oturum hiç gelmeyen açılıştır (iskelet kartlar).
+// start: loading · signedOut · noFamily · choose · synced. loading oturum hiç gelmeyen açılıştır (dönen çark).
 function initial(start) {
   if (start === "loading") return { user: null, budgets: [], familyId: null, loading: true };
   if (start === "signedOut") return { user: null, budgets: [], familyId: null };

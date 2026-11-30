@@ -94,6 +94,8 @@ export function payObligation(state, obligationId, period, input = {}, { id, now
     obligationId,
     period,
     ...(input.partial ? { partial: true } : {}),
+    // Hesabın açılışından önce düşmüş talimatın gerçek tutarı: açılış bakiyesinde zaten vardır, bakiyeyi değiştirmez (accounts.js effectOn).
+    ...(input.inOpening ? { inOpening: true } : {}),
     createdAt: now.toISOString(),
     createdBy: userId
   };

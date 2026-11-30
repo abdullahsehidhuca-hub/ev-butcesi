@@ -20,7 +20,7 @@ function Choice({ icon, color, title, sub, onClick, primary }) {
 }
 
 // status: loading · signedOut · noFamily. open(mode): HesapSheet'i açar. email: bütçesi olmayan hesabın e-postası.
-// loading'de üst blok yerinde durur, seçeneklerin yerinde üç iskelet kart durur; oturum gelince ekran zıplamaz.
+// loading'de üst blok yerinde durur, seçeneklerin yerinde dönen çark durur; alan kartlarla aynı yükseklikte, ekran zıplamaz.
 export default function Giris({ status, email, open }) {
   const noFamily = status === "noFamily";
   return (
@@ -36,9 +36,11 @@ export default function Giris({ status, email, open }) {
         </div>
       </header>
       {status === "loading"
-        ? <section className="v3-gate-cards" aria-busy="true">
-          <p className="visually-hidden" role="status">Ev Bütçesi açılıyor…</p>
-          {[0, 1, 2].map(i => <span key={i} className="v3-gate-skel" aria-hidden="true" />)}
+        ? <section className="v3-gate-cards v3-gate-wait" aria-busy="true">
+          <div className="v3-gate-spin" role="status">
+            <span className="v3-spinner" aria-hidden="true" />
+            <span className="t-sub">Ev Bütçesi açılıyor…</span>
+          </div>
         </section>
         : <section className="v3-gate-cards" aria-label="Başlangıç">
           {noFamily ? <>

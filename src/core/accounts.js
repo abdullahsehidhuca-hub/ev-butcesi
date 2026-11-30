@@ -12,7 +12,10 @@ import { nextPeriod, periodOf, periodRange, today as todayOf } from "./period.js
 import { occurrence } from "./schedule.js";
 
 // İşlemin hesabın bakiyesine etkisi (+ giriş, − çıkış).
+// inOpening: hesabın açılış bakiyesinde zaten bulunan hareket (kurulumda "maaş yattı" denen ilk maaş). Dönemin geliri
+// olarak sayılır ama bakiyeye ikinci kez eklenmez.
 export function effectOn(t, accountId) {
+  if (t.inOpening) return 0;
   if (t.type === "auto" && t.accountId === accountId) return -t.amount;
   if ((t.type === "income" || t.type === "refund") && t.accountId === accountId) return t.amount;
   if (t.type === "expense" && t.accountId === accountId) return -t.amount;

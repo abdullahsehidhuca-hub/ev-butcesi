@@ -25,12 +25,19 @@ function Section({ title, items, filter, onPay, onItem }) {
               <DateBadge date={it.date} />
               <Tile icon={it.icon} color={it.color} />
               <span className="stack grow gap2">
-                <span className={`t-body ellipsis${it.paid ? " c-2" : ""}`}>{it.name}</span>
+                <span className="row" style={{ gap: 6, minWidth: 0 }}>
+                  <span className={`t-body ellipsis${it.paid ? " c-2" : ""}`}>{it.name}</span>
+                  {it.variableAmount && !it.actual && !it.paid && <span className="badge" style={{ "--bc": "var(--gray)", flex: "none" }}>Tahmini</span>}
+                </span>
                 <span className="t-meta ellipsis">{subline(it)}</span>
               </span>
               <span className={`num t-body b${it.paid ? " c-2" : ""}`}>{fmt(it.amount)}</span>
             </button>
             <span style={{ padding: "0 16px 0 4px", display: "flex", alignItems: "center" }}>
+              {/* Tutarı değişen otomatik kalemde gerçek tutar girilince otomatik çekimin yerini alır (accounts.js autoCharges). */}
+              {it.auto && it.variableAmount && !it.actual && onPay && (
+                <button type="button" className="t-sub c-blue" style={{ minHeight: 44, padding: "0 8px", fontWeight: 500 }} aria-label={`Gerçek tutarı gir: ${it.name}`} onClick={() => onPay(it)}>Gerçek tutarı gir</button>
+              )}
               {it.auto ? <span className="auto-tag">oto</span> : <Check on={it.paid} onClick={() => !it.paid && onPay(it)} label={`${it.name} ${it.paid ? "ödendi" : "ödendi olarak işaretle"}`} />}
             </span>
           </div>
@@ -44,7 +51,7 @@ export default function Odemeler({ state, today, onPay, onAdd, onItem, onTrial }
   const payDay = state.settings?.payDay || 1;
   const [period, setPeriod] = useState(periodOf(today, payDay));
   const [filter, setFilter] = useState("all");
-  const v = paymentsView(state, period);
+  const v = paymentsView(state, period, today);
   const all = v.before.concat(v.after);
   const done = all.filter(i => i.paid).length;
   const auto = all.filter(i => i.auto).length;

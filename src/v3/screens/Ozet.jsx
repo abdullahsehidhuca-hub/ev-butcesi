@@ -57,9 +57,8 @@ function ModeChoice({ onMode, current, onCancel }) {
 const LATER = {
   cards: "Kartları daha sonra Ayarlar'dan ekleyebilirsiniz.",
   expense: "Gider takibi hesaplarını daha sonra Ayarlar'dan ekleyebilirsiniz.",
-  catFixed: "Sabit gider kategorilerini daha sonra Ayarlar'dan ekleyebilirsiniz.",
   catVariable: "Değişken gider kategorilerini daha sonra Ayarlar'dan ekleyebilirsiniz.",
-  fixed: "Sabit ödemeleri daha sonra Ayarlar'dan ekleyebilirsiniz."
+  fixed: "Sabit giderleri daha sonra Ayarlar'dan ekleyebilirsiniz."
 };
 
 function Welcome({ state, today, open, onDone, onMode, onRemove, onSetting }) {
@@ -77,7 +76,9 @@ function Welcome({ state, today, open, onDone, onMode, onRemove, onSetting }) {
   const money = (v, cur) => cur && cur !== "TRY" ? `${fmtNum(v)} ${cur}` : fmt(v);
   const acc = a => ({ id: a.id, kind: "account", name: a.name, tag: a.id === state.settings.defaultAccountId ? "Bütçe hesabı" : purposeOf(a.purpose)?.label, value: money(balanceOf(state, a.id, today), a.currency) });
   const ob = o => ({ id: o.id, kind: "obligation", name: o.name, tag: o.categoryId ? categoryName(state, o.categoryId) : null, value: money(o.amount, o.currency) });
-  const cat = c => ({ id: c.id, kind: "category", name: c.name, value: c.budget ? `${fmt(c.budget)} / ay` : "" });
+  // Sabit gider satırı: alt satırda ödendiği hesap ya da kart; tutarı her dönem değişen giderde ayrıca "Tutarı değişir".
+  const fixedOb = o => ({ ...ob(o), tag: [state.accounts[o.accountId]?.name, o.variableAmount ? "Tutarı değişir" : null].filter(Boolean).join(" · ") || null });
+  const cat = c => ({ id: c.id, kind: "category", name: c.name, value: c.budget ? `${fmt(c.budget)} / dönem` : "" });
   const expenseAccounts = accounts.filter(isExpenseAccount);
   const steps = [
     { id: "budget", title: "Bütçe hesabı ve bugünkü bakiye", sub: "Maaşınızın ve diğer gelirlerinizin yattığı hesapları, bugünkü tutarlarıyla ekleyin.", icon: "wallet", color: "blue",
@@ -92,16 +93,13 @@ function Welcome({ state, today, open, onDone, onMode, onRemove, onSetting }) {
     !single && { id: "expense", title: "Gider takibi hesapları", sub: "Otomatik ödemeler, kredi kartı aktarımları ya da günlük harcama için ayrı bir hesabınız varsa ekleyin.", icon: "repeat", color: "teal",
       add: "Hesap ekle", sheet: { name: "account", side: "expense" }, done: expenseAccounts.length > 0,
       items: expenseAccounts.map(acc) },
-    { id: "catFixed", title: "Sabit gider kategorileri", sub: "Her dönem tekrarlanan ödemeler için kategori ekleyin.", icon: "tag", color: "orange",
-      add: "Sabit gider kategorisi ekle", sheet: { name: "category", group: "fixed" }, done: st.catFixed,
-      items: categories.filter(c => groupOf(c) === "fixed").map(cat) },
+    // Sabit giderler tek adımdır: kategori önkoşulu yok, kayıt aynı adlı sabit gider kategorisine bağlanır (ObligationSheet).
+    { id: "fixed", title: "Sabit giderler", sub: "Kira, aidat ya da fatura gibi düzenli çıkan giderleri buradan ekleyebilirsiniz.", icon: "repeat", color: "orange",
+      add: "Sabit gider ekle", sheet: { name: "obligation", kind: "fixed", setup: true }, done: st.fixed,
+      items: obligations.filter(o => o.kind !== "income").map(fixedOb) },
     { id: "catVariable", title: "Değişken gider kategorileri", sub: "Dönemden döneme değişen harcamalar için kategori ekleyin.", icon: "tag", color: "indigo",
       add: "Değişken gider kategorisi ekle", sheet: { name: "category", group: "variable" }, done: st.catVariable,
       items: categories.filter(c => groupOf(c) === "variable").map(cat) },
-    // Sabit ödeme bir sabit gider kategorisine bağlanır; kategori yoksa kart kilitlidir ve ana düğme kategori ekletir.
-    { id: "fixed", title: "Kira, fatura gibi sabit ödemeler", sub: st.catFixed ? "Otomatik olarak işaretlediğiniz ödemeler, günü gelince kendiliğinden düşer." : "Sabit ödeme eklemek için önce bir kategori gerekir.", icon: "repeat", color: "orange",
-      add: "Ödeme ekle", sheet: { name: "obligation", kind: "fixed", setup: true }, done: st.fixed, locked: !st.catFixed,
-      items: obligations.filter(o => o.kind !== "income").map(ob) }
   ].filter(Boolean).map(s => ({ ...s, status: s.done ? "done" : st.skipped.includes(s.id) ? "skipped" : "open" }));
   const first = steps.find(s => s.status === "open")?.id || "summary";
   // Bütçe hesabı yoksa başka adım açılmaz (ekleme çekmeceleri bütçe hesabı ister). Özet yalnız açık adım kalmadıysa
@@ -195,9 +193,7 @@ function Welcome({ state, today, open, onDone, onMode, onRemove, onSetting }) {
 
   const primary = s.done
     ? <button type="button" className="setup-primary" onClick={next}>Devam</button>
-    : s.locked
-      ? <button type="button" className="setup-primary" onClick={() => open({ name: "category", group: "fixed" })}><Icon name="plus" size={18} stroke={2.5} />Sabit gider kategorisi ekle</button>
-      : <button type="button" className="setup-primary" onClick={() => open(s.sheet)}><Icon name="plus" size={18} stroke={2.5} />{s.add}</button>;
+    : <button type="button" className="setup-primary" onClick={() => open(s.sheet)}><Icon name="plus" size={18} stroke={2.5} />{s.add}</button>;
   return (
     <>
       {top}
@@ -290,7 +286,7 @@ export default function Ozet({ state, today, members = {}, overrides, open, onRe
   const fc = forecast(state, today, { overrides });
   const up = upcoming(state, today);
   const rec = recent(state, 8);
-  const nextMonth = paymentsView(state, o.period);
+  const nextMonth = paymentsView(state, o.period, today);
   const bv = balanceView(state, today);
   const bar = o.salaryBar;
   const barTotal = Math.max(1, bar.income, bar.obligations + bar.spent + bar.reserved);
@@ -404,8 +400,8 @@ export default function Ozet({ state, today, members = {}, overrides, open, onRe
             <button type="button" className="t-sub c-blue" style={{ minHeight: 44, fontWeight: 600 }} onClick={() => open({ name: "obligation", kind: "income" })}>Maaş ekle</button>
           </div>
         )}
-        <button type="button" className="why-btn" onClick={() => open({ name: "balance" })} aria-label={`Serbest tutarın dökümü: bankada ${fmt(bv.bank)}, bloke ${fmt(bv.blocked)}`}>
-          <span className="stack gap2"><span className="t-meta">Bankada</span><span className="num t-body b">{fmt(bv.bank)}</span></span>
+        <button type="button" className="why-btn" onClick={() => open({ name: "balance" })} aria-label={`Serbest tutarın dökümü: bütçe hesaplarında ${fmt(bv.budget)}, bloke ${fmt(bv.blocked)}`}>
+          <span className="stack gap2"><span className="t-meta">Bütçe hesaplarında</span><span className="num t-body b">{fmt(bv.budget)}</span></span>
           <span className="stack gap2"><span className="t-meta">Bloke</span><span className="num t-body b c-orange">{fmt(bv.blocked)}</span></span>
           <span className="t-sub c-blue" style={{ marginLeft: "auto", fontWeight: 500 }}>Döküm</span>
           <Icon name="chev" size={14} style={{ color: "var(--label3)" }} />
@@ -454,11 +450,18 @@ export default function Ozet({ state, today, members = {}, overrides, open, onRe
               <div className="li" key={it.key}>
                 <DateBadge date={it.date} tone={fc.firstNegative?.key === it.key ? "red" : undefined} />
                 <Tile icon={it.icon} color={it.color} />
-                <span className="stack grow gap2">
-                  <span className="t-body ellipsis">{it.name}</span>
+                <span className="stack grow gap2" style={{ minWidth: 0 }}>
+                  <span className="row" style={{ gap: 6, minWidth: 0 }}>
+                    <span className="t-body ellipsis">{it.name}</span>
+                    {it.variableAmount && !it.actual && <span className="badge" style={{ "--bc": "var(--gray)", flex: "none" }}>Tahmini</span>}
+                  </span>
                   <span className="t-meta ellipsis">{income ? (it.date < today ? "Alındı mı?" : `Gelir · ${daysText(today, it.date)}`) : it.auto ? (it.total ? `Taksit ${it.index}/${it.total} · otomatik` : it.bankAuto ? "Banka talimatı" : "Karttan otomatik") : it.type === "card" ? "Ekstre · son ödeme" : daysText(today, it.date)}</span>
                 </span>
                 <span className={`num t-body b${income ? " c-green" : ""}`}>{income ? "+" : ""}{fmt(it.auto ? it.amount : it.open)}</span>
+                {/* Tutarı değişen otomatik kalemde gerçek tutar, otomatik çekimin yerini alır (Ödemeler'deki düğmeyle aynı). */}
+                {it.auto && it.variableAmount && !it.actual && (
+                  <button type="button" className="t-sub c-blue" style={{ minHeight: 44, padding: "0 4px", fontWeight: 500, flex: "none" }} aria-label={`Gerçek tutarı gir: ${it.name}`} onClick={() => onPay(it)}>Gerçek tutarı gir</button>
+                )}
                 {it.auto ? <span className="auto-tag">oto</span> : <Check on={false} onClick={() => onPay(it)} label={`${it.name} ${income ? "alındı" : "ödendi"} olarak işaretle`} />}
               </div>
             );

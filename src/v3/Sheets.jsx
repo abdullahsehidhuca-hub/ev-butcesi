@@ -4,7 +4,7 @@
 import React, { useState } from "react";
 import {
   quickAdd, payObligation, favorites, defaultAccountFor, suggestCategory, learnCategory,
-  addAccount, addObligation, addInstallmentPurchase, putRecord, emptyState, setPayDay, periodOf, setAllowance
+  addAccount, addObligation, addInstallmentPurchase, putRecord, emptyState, setPayDay, periodOf, setAllowance, periodRange, isAutopay
 } from "../core/index.js";
 import { parseAmount, amountText, fmtMoney, symbolOf } from "./format.js";
 import { newId } from "./store.js";
@@ -100,6 +100,10 @@ export function PaySheet({ state, commit, onClose, period, target, today }) {
   const bankAccounts = Object.values(state.accounts).filter(a => a.type !== "credit");
   const firstAccount = isCard ? bankAccounts[0]?.id : item.accountId;
   const startAmount = isCard ? target.card.due : item.currency === "TRY" ? item.open : item.amount;
+  // Talimatın günü hesabın açılışından önceyse tutar açılış bakiyesinden önce düşmüştür; gerçek tutar bakiyeyi ikinci kez düşürmez.
+  const opening = !isCard && state.accounts[item.accountId]?.opening?.date;
+  const drawDate = !isCard && (item.date || item.dueDate || periodRange(period, state.settings.payDay || 1).start);
+  const preOpening = !isCard && !!opening && state.accounts[item.accountId]?.type !== "credit" && isAutopay(state.obligations[item.obligationId], period) && drawDate < opening;
   const [amount, setAmount] = useState(startAmount > 0 ? amountText(startAmount) : "");
   const [accountId, setAccountId] = useState(firstAccount || "");
   const [partial, setPartial] = useState(false);
@@ -111,7 +115,7 @@ export function PaySheet({ state, commit, onClose, period, target, today }) {
     if (!minor) return setErrors([AMOUNT_HINT]);
     const errs = commit(s => isCard
       ? quickAdd(s, { type: "transfer", amount: minor, accountId, toAccountId: target.card.accountId, note: title }, { id: newId(), now: nowOn(today) }).state
-      : payObligation(s, item.obligationId, period, { amount: minor, accountId, partial }, { id: newId(), now: nowOn(today) }).state);
+      : payObligation(s, item.obligationId, period, { amount: minor, accountId, partial, inOpening: preOpening && accountId === item.accountId }, { id: newId(), now: nowOn(today) }).state);
     if (errs) setErrors(errs); else onClose();
   };
 
@@ -291,58 +295,102 @@ export function CategorySheet({ commit, onClose, group: initialGroup }) {
   );
 }
 
-// ── Düzenli ödeme ya da gelir (her ay) ─────────────────────────────────────────
-// İlk maaş, henüz işlem yokken girilirse bütçe ayı maaş gününden başlar (settings.payDay).
+// ── Düzenli ödeme ya da gelir (her dönem) ──────────────────────────────────────
+// İlk maaş, henüz işlem yokken girilirse bütçe dönemi maaşın yattığı günden başlar (settings.payDay); maaşın hesabı
+// dönemi belirlemez, yalnız "alındı" işaretlenince hangi bakiyenin artacağını ve bakiye tahmininin hangi hesabı izleyeceğini
+// belirler. Tek bütçe hesabı varsa hesap sorulmaz. İlk maaşta "Bu dönemin maaşı yattı mı?" sorulur: yattıysa girilen açılış
+// bakiyesinde zaten vardır; bu dönem alındı sayılır ama bakiyeye ikinci kez eklenmez (işlem inOpening işaretlidir).
 // Talimatlı ödeme (autopayFrom) banka hesabında işaret beklemeden düşer; kredi kartında zaten kendiliğindendir.
-// Gelir yalnız gelir tarafındaki hesaplara yatar; gider birikim hesabından ödenmez. Sabit ödemede önce sabit gider
-// kategorileri listelenir. setup: kurulumdan açıldı (düzenleme notu gösterilir).
+// Gelir yalnız gelir tarafındaki hesaplara yatar; gider birikim hesabından ödenmez. Son ödeme günü isteğe bağlıdır
+// (boşsa dönemin ilk günü). variableAmount: tutar her dönem değişir, girilen ortalamadır. Yalnız bir kez: count 1.
+// setup: kurulumdan açıldı; sabit giderde kategori sorulmaz, kayıt aynı adlı sabit gider kategorisine bağlanır, yoksa açılır.
 export function ObligationSheet({ state, commit, onClose, kind, period, today, setup }) {
   const income = kind === "income";
-  const accounts = Object.values(state.accounts).filter(a => income ? a.type !== "credit" && !isExpenseAccount(a) : !isSavingsAccount(a));
+  const accounts = Object.values(state.accounts).filter(a => income ? a.type !== "credit" && !isExpenseAccount(a) && !isSavingsAccount(a) : !isSavingsAccount(a));
   const fixedCats = activeCategories(state).filter(c => groupOf(c) === "fixed");
   const firstSalary = income && !Object.values(state.obligations).some(o => o.kind === "income") && !Object.keys(state.transactions).length;
+  const pickCategory = !income && !setup;
   const [name, setName] = useState(income ? "Maaş" : "");
   const [amount, setAmount] = useState("");
   const [accountId, setAccountId] = useState(accounts.find(a => a.id === state.settings.defaultAccountId)?.id || accounts[0]?.id || "");
-  const [categoryId, setCategoryId] = useState(!income && kind === "fixed" ? fixedCats[0]?.id || "" : "");
-  const [day, setDay] = useState(String(income ? state.settings.payDay : 1));
+  const [categoryId, setCategoryId] = useState(pickCategory && kind === "fixed" ? fixedCats[0]?.id || "" : "");
+  const [day, setDay] = useState(income ? String(state.settings.payDay) : "");
   const [autopay, setAutopay] = useState(false);
+  const [variable, setVariable] = useState(false);
+  const [once, setOnce] = useState(false);
+  const [received, setReceived] = useState(true);
   const [errors, setErrors] = useState(null);
-  const canAutopay = !income && state.accounts[accountId]?.type !== "credit";
+  const credit = state.accounts[accountId]?.type === "credit";
+  const canAutopay = !income && !credit;
 
   const save = () => {
     if (!name.trim()) return setErrors(["adını yazın"]);
     const minor = parseAmount(amount);
     if (!minor) return setErrors([AMOUNT_HINT]);
     const errs = commit(s => {
-      const next = firstSalary ? setPayDay(s, Number(day)) : s;
+      let next = firstSalary ? setPayDay(s, Number(day)) : s;
       const start = firstSalary ? periodOf(today, Number(day)) : period;
-      return addObligation(next, {
-        id: newId(), kind, name: name.trim(), amount: minor, currency: s.accounts[accountId]?.currency || "TRY",
-        accountId, categoryId: categoryId || null, startPeriod: start, count: null, dueDay: Number(day),
+      let catId = categoryId || null;
+      if (!income && setup && kind === "fixed") {
+        const key = name.trim().toLocaleLowerCase("tr-TR");
+        const same = activeCategories(next).find(c => groupOf(c) === "fixed" && c.name.toLocaleLowerCase("tr-TR") === key);
+        catId = same?.id || newId();
+        if (!same) next = putRecord(next, "categories", { id: catId, name: name.trim(), group: "fixed" });
+      }
+      const id = newId();
+      const currency = next.accounts[accountId]?.currency || "TRY";
+      next = addObligation(next, {
+        id, kind, name: name.trim(), amount: minor, currency,
+        accountId, categoryId: catId, startPeriod: start, count: once ? 1 : null, dueDay: day ? Number(day) : null,
+        ...(variable && !income ? { variableAmount: true } : {}),
         ...(autopay && canAutopay ? { autopayFrom: start } : {})
       });
+      // Yattıysa maaş açılış bakiyesindedir: dönemin geliri alındı sayılır, bakiye değişmez (src/core/accounts.js effectOn).
+      if (firstSalary && received) {
+        next = putRecord(next, "transactions", { id: newId(), type: "income", date: today, amount: minor, currency, accountId, categoryId: null,
+          note: name.trim(), obligationId: id, period: start, inOpening: true, createdAt: nowOn(today).toISOString(), createdBy: null });
+      }
+      return next;
     });
     if (errs) setErrors(errs); else onClose();
   };
 
+  const accountName = state.accounts[accountId]?.name;
   return (
-    <Sheet title={income ? "Maaş / düzenli gelir ekle" : "Sabit ödeme ekle"} onClose={onClose}>
+    <Sheet title={income ? "Maaş / düzenli gelir ekle" : "Sabit gider ekle"} onClose={onClose}>
       <Form onSubmit={save}>
-        <Field label="Adı" value={name} onChange={setName} placeholder={income ? "Maaş" : "Örn: Kira, elektrik"} />
-        <Field label="Aylık tutar" value={amount} onChange={setAmount} inputMode="decimal" placeholder="0,00"
-          hint={income ? null : "Fatura gibi değişen tutarlarda ortalamayı yazın; öderken gerçeğini girersiniz."} />
-        <SelectField label={income ? "Yattığı hesap" : "Ödendiği hesap"} value={accountId} onChange={setAccountId} options={accountOptions(accounts)} />
-        {!income && <SelectField label="Kategori" value={categoryId} onChange={setCategoryId}
+        <Field label="Adı" value={name} onChange={setName} placeholder={income ? "Maaş" : undefined} />
+        <Field label={variable ? "Ortalama tutar" : "Tutar"} value={amount} onChange={setAmount} inputMode="decimal" placeholder="0,00"
+          hint={variable ? "Ödeme gününde gerçek tutarı girersiniz." : null} />
+        {!income && (
+          <label className="v3-check">
+            <input type="checkbox" checked={variable} onChange={e => setVariable(e.target.checked)} />
+            <span>Tutarı her dönem değişiyor</span>
+          </label>
+        )}
+        {income
+          ? <SelectField label="Yattığı gün" value={day} onChange={setDay} options={DAYS}
+            hint={firstSalary ? "İlk maaşın yattığı gün dönemin başlangıcı olur. Sonraki dönemler de bu günden başlar." : "Bu dönemden başlar, sonraki dönemlerde de tekrarlanır."} />
+          : <SelectField label="Son ödeme günü (isteğe bağlı)" value={day} onChange={setDay} options={DAYS_OPT}
+            hint={day ? null : "Belirtmezseniz ödeme dönemin ilk gününe yazılır."} />}
+        {!income && <Chips label="Tekrar" value={once ? "once" : "every"} onChange={v => v && setOnce(v === "once")} wrap
+          options={[{ value: "every", label: "Her dönem" }, { value: "once", label: "Yalnız bir kez" }]} />}
+        {income && accounts.length === 1
+          ? <p className="t-meta" style={{ margin: "0 4px 12px" }}>{`Maaşı “${accounts[0].name}” adlı hesapta takip edersiniz.`}</p>
+          : <SelectField label={income ? "Yattığı hesap" : "Ödendiği hesap ya da kart"} value={accountId} onChange={setAccountId} options={accountOptions(accounts)}
+            hint={income ? "Maaşı alındı olarak işaretleyince bu hesabın bakiyesi artar." : credit ? "Tutar kartın ekstresine yazılır. Ödeme gününde ayrıca işaretlemeniz gerekmez." : null} />}
+        {firstSalary && <Chips label="Bu dönemin maaşı yattı mı?" value={received ? "yes" : "no"} onChange={v => v && setReceived(v === "yes")} wrap
+          options={[{ value: "yes", label: "Yattı" }, { value: "no", label: "Henüz yatmadı" }]} />}
+        {firstSalary && received && <p className="v3-hint" style={{ margin: "-6px 4px 12px" }}>Yattıysa girdiğiniz bakiyede zaten vardır. İkinci kez eklenmez.</p>}
+        {pickCategory && <SelectField label="Kategori" value={categoryId} onChange={setCategoryId}
           options={kind === "fixed" ? [{ value: "", label: "Kategorisiz" }, ...fixedCats.map(c => ({ value: c.id, label: c.name })), ...activeCategories(state).filter(c => groupOf(c) !== "fixed").map(c => ({ value: c.id, label: `${c.name} · değişken` }))] : categoryOptions(state)} />}
-        <SelectField label={income ? "Ayın kaçında yatıyor?" : "Son ödeme günü"} value={day} onChange={setDay} options={DAYS}
-          hint={firstSalary ? "Bütçe ayınız bu günden başlar ve her ay tekrarlanır." : "Bu dönemden başlayarak her ay tekrarlanır."} />
         {canAutopay && (
           <label className="v3-check">
             <input type="checkbox" checked={autopay} onChange={e => setAutopay(e.target.checked)} />
             <span>Otomatik talimatla ödeniyor: ödeme günü gelince işaretlemeden düşer</span>
           </label>
         )}
+        {canAutopay && autopay && <p className="v3-hint" style={{ margin: "-6px 4px 12px" }}>Son ödeme gününe kadar tutar Bloke'de görünür.</p>}
         {setup && <p className="v3-hint" style={{ margin: "0 4px 12px" }}>{LATER_NOTE}</p>}
         <ErrorText errors={errors} />
         <Actions submit="Kaydet" onCancel={onClose} />

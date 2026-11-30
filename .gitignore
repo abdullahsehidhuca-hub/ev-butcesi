@@ -49,3 +49,6 @@ yedek/
 
 # Functions emülatörü için yerel gizli anahtar dosyası (HASSAS)
 functions/.secret.local
+
+# tesseract.js düğüm tarafı dil önbelleği (scripts/ios-simulator-tur.mjs OCR çalıştırınca kök dizine yazar)
+/*.traineddata

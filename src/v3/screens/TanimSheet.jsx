@@ -200,6 +200,7 @@ export function ObligationEditSheet({ state, commit, onClose, id, period, onToas
   const [categoryId, setCategoryId] = useState(o?.categoryId || "");
   const [day, setDay] = useState(o?.dueDay ? String(o.dueDay) : "");
   const [autopay, setAutopay] = useState(!!o?.autopayFrom);
+  const [variable, setVariable] = useState(!!o?.variableAmount);
   const [endAt, setEndAt] = useState("prev");
   const [errors, setErrors] = useState(null);
   if (!o) return <Sheet title="Düzenli ödeme" onClose={onClose}><p className="v3-sheet-text">Kayıt bulunamadı.</p></Sheet>;
@@ -226,6 +227,9 @@ export function ObligationEditSheet({ state, commit, onClose, id, period, onToas
       // Talimat açıldığı dönemden itibaren geçerlidir; geçmiş dönemlerin bakiyesi değişmez.
       if (autopay && canAutopay) rec = { ...rec, autopayFrom: o.autopayFrom || period };
       else { const { autopayFrom, ...rest } = rec; rec = rest; }
+      // variableAmount: tutar her dönem değişir; Ödemeler'de "Tahmini" görünür, gerçek tutar ödeme gününde girilir.
+      if (variable && !income && !loan) rec = { ...rec, variableAmount: true };
+      else { const { variableAmount, ...rest } = rec; rec = rest; }
       if (minor !== current) {
         // Ödeme girilmemişse ana tutar düzelir; girildiyse önceki dönemler korunur, bu dönemden sonrası değişir.
         if (!payments.length) rec = { ...rec, amount: minor, changes: [] };
@@ -262,6 +266,12 @@ export function ObligationEditSheet({ state, commit, onClose, id, period, onToas
           hint={payments.length
             ? `Şu an ${fmt(current)}${changedAmount(o)}. Değişiklik bu dönemden sonrasını etkiler; önceki dönemlerin kaydı korunur.`
             : "Henüz ödeme girilmediği için tutar doğrudan düzeltilir."} />
+        {!income && !loan && (
+          <label className="v3-check">
+            <input type="checkbox" checked={variable} onChange={e => setVariable(e.target.checked)} />
+            <span>Tutarı her dönem değişiyor</span>
+          </label>
+        )}
         <SelectField label={income ? "Yattığı hesap" : "Ödendiği hesap"} value={accountId} onChange={setAccountId} options={accounts.map(a => ({ value: a.id, label: a.name }))} />
         {!income && <SelectField label="Kategori" value={categoryId} onChange={setCategoryId} options={categories} />}
         <SelectField label={income ? "Ayın kaçında yatıyor?" : "Son ödeme günü"} value={day} onChange={setDay} options={DAYS_OPT} />
