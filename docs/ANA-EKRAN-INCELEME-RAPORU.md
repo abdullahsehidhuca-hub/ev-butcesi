@@ -10,7 +10,7 @@ Bu rapor uygulamaya başlamadan önce hazırlandı. Hiçbir kod değişmedi. Bul
 
 Ana ekrandaki büyük rakamın adı şu an **Serbest**. Motor bu rakamı dönemin **gelirinden** başlatır:
 
-> Serbest = dönem geliri − düzenli ödemeler − harcamalar − bu dönem kart ekstresi − önceki dönemden devreden açık + birikimden çekilen − kategorilere ayrılan
+> Serbest = dönem geliri − düzenli ödemeler − harcamalar − ekstresi bu dönem ödenen kart harcamaları (yalnız kart ödeme ayarı “ödendiği dönemin bütçesinden” olan kartlarda) − önceki dönemden devreden açık (“sonraki bütçemden düşülsün” seçildiyse) + birikimden serbest tutara aktarılan − kategorilere ayrılan
 
 (`src/core/engine.js:105` ve `:140`)
 
@@ -43,7 +43,7 @@ Hesaplarda **duran para bu rakama girmez.** Örnek: maaş 40.000 ₺, hesapları
 
 ### Veri ve hesap
 
-1. **Çubuk ana rakamı tutmuyor.** Serbest bu dönem kart ekstresini ve devreden açığı da düşüyor (`engine.js:105`), ama çubuk yalnız ödemeler + harcama + kategorilere ayrılanı çiziyor (`Ozet.jsx:292`, `:384-389`). Kartı ya da devredeni olan kişide yeşil kısım Serbest'ten büyük görünür. *(Spesifikasyonda yoktu, bu turda bulundu.)*
+1. **Çubuk ana rakamı tutmuyor.** Serbest, ekstresi bu dönem ödenen kart harcamalarını (kart ödeme ayarı B) ve devreden açığı da düşüyor, birikimden aktarılanı ekliyor (`engine.js:105`), ama çubuk yalnız ödemeler + harcama + kategorilere ayrılanı çiziyor (`Ozet.jsx:292`, `:384-389`). Bu üç kalemden biri olan kişide yeşil kısım Serbest'ten farklı görünür; varsayılan kart ayarında (A) ve devredeni olmayan kişide çubuk rakamı tutar. *(Spesifikasyonda yoktu, bu turda bulundu.)*
 2. **Beş farklı tutar, ortak bir denklem yok.** Serbest (gelirden), “Bütçe hesaplarında” (gerçek bakiye), “Bloke” (ödenmemiş ödeme + günü gelmemiş talimat), “Kart blokesi” (bu dönem kart harcaması), “Hesaplar · net” (her şey). Kullanıcı bunları toplayıp bir sonuca varamıyor.
 3. **“Hesaplar · net” kart borcunu ve arşivlenmiş hesapları sayıyor.** `accountsView` hiçbir hesabı ayıklamıyor (`selectors.js:300-302`); arşivlenmiş hesap ana ekranda listede de görünüyor (haftalık yükleme satırı ise arşivi ayıklıyor, `Ozet.jsx:260`). Döküm penceresindeki “Tüm hesaplar toplamı” kartları saymadığı için aynı ad iki yerde iki ayrı sayı veriyor. *(Arşiv kısmı bu turda bulundu.)*
 4. **Eksiye düşüş uyarısı yalnız ilk maaşın yattığı hesaba bakıyor** (`selectors.js:30-33`, `:80`, `:92`, `:101`). Birden çok bütçe hesabı olan kişide uyarı yanlış alarm verir ya da hiç vermez; satırda hangi hesap olduğu da yazmıyor.
@@ -66,7 +66,7 @@ Hesaplarda **duran para bu rakama girmez.** Örnek: maaş 40.000 ₺, hesapları
 15. Aktarım uyarısı “Ana hesaptan” diyor (`Ozet.jsx:346`); sözlükte “bütçe hesabı”.
 16. Yedek uyarısı “tarayıcı temizlenirse” diyor (`Ozet.jsx:335`); uygulama yalnız iOS ve Android kabuğunda çalışıyor. Eşitleme ve kayıt hatalarında da “sayfa”, “sekme” geçiyor.
 17. Eksik kur uyarısı ne yapılacağını söylemiyor (`Ozet.jsx:365-370`).
-18. “Aile hesabı”, “aile yöneticisi” ifadeleri ana ekranda ve Ayarlar'daki “Yedekten geri yükle” alt yazısında (`Ayarlar.jsx:165`) hâlâ duruyor.
+18. “Aile hesabı”, “aile yöneticisi” ifadeleri ana ekranda ve Ayarlar'daki “Yedekten geri yükle” alt yazısında (`Ayarlar.jsx:165`; ayrıca “Aile üyeleri” satırı `:156-157` ve “Tüm verileri sil” alt yazısı `:170`) hâlâ duruyor.
 
 ### Listeden gelen iki düzeltme
 
