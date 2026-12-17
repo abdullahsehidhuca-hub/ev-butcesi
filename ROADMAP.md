@@ -114,6 +114,12 @@ yerel bir kabukla paketlenmesi gerekir.
 - [ ] AI özellikleri için maliyet modeli (kota / abonelik)
       Model seçimi ölçümle yapılacak (2026-11-12): `docs/AI-MODEL-VE-MALIYET-RAPORU.md`, `npm run ai:model-dene`.
       Resmi fiyatlara göre en ucuz aday Claude Haiku 5.5; doğruluk kullanıcının fiş/ekstreleriyle ölçülmeden kesinleşmez.
+- [~] Uygulama kaydı (kara kutu) ve hata paylaşımı — 2026-12-16 (İş #161)
+      Son 10 dakika cihazda tutulur; sorunsuz pencere silinir, sorunlu olan ve ardından gelen saklanır. Çökmeyen ama yanlış
+      çalışan düğmeler de kayda düşer (etkisiz dokunma, eksik/fazla işlev, çift işlem, bozuk değer, tutarsız veri).
+      İzinle Firebase'e gider (`errorLog`, 30 gün), TestFlight'ta geliştirici kipi. Döküm: `npm run kayit:incele -- --dakika 20`.
+      Ayrıntı: `docs/GELISTIRME-GUNLUGU.md`. `errorLog` ve kurallar canlıda (2026-12-16). TestFlight 261217.1942 (2026-12-17).
+      Eksik: iPhone'da deneme.
 - İptal — mevcut verinin taşınması (Abdullah, 2026-11-06)
 
 ## İş günlüğü
@@ -173,3 +179,6 @@ yerel bir kabukla paketlenmesi gerekir.
   yeniden yüklendi (eski Vercel kaynağına CORS izni yok, canlıda doğrulandı).
 - 2026-11-16 · İş #77: Android kabuğu (`android/`, Capacitor 8.6), emülatör ve Play paketi betikleri (`scripts/android-*.mjs`),
   Java 21 (Homebrew), marka simgesi/açılış görseli, geri tuşu–çekmece bağlantısı (`@capacitor/app`). TestFlight 261116.2035.
+- 2026-12-16 · İş #161: uygulama kaydı (kara kutu), paylaşım tercihi, Firebase `errorLog` uç noktası ve inceleme aracı
+  (`src/v3/karaKutu.js`, `src/v3/karaKutuTarayici.js`, `scripts/kayit-incele.mjs`). Ayrıntı: `docs/GELISTIRME-GUNLUGU.md`.
+- 2026-12-17 · İş #163: kara kutulu derleme TestFlight'a yüklendi (261217.1942); Aile iç test grubunda, IN_BETA_TESTING.

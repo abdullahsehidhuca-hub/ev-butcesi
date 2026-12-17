@@ -47,7 +47,8 @@ function cloudRow(cloud = { status: "off" }, memberCount, open) {
   }
 }
 
-export default function Ayarlar({ state, today, open, theme, onTheme, backup, cloud, members = {}, onLogOut }) {
+// kkPaylasim: uygulama kaydı paylaşım tercihi (true · false · null seçilmedi); oturum yoksa undefined, satır görünmez.
+export default function Ayarlar({ state, today, open, theme, onTheme, backup, cloud, members = {}, onLogOut, kkPaylasim }) {
   const fileRef = useRef(null);
   const accounts = Object.values(state.accounts);
   const categories = Object.values(state.categories).filter(c => !c.archived).sort(byName);
@@ -152,6 +153,10 @@ export default function Ayarlar({ state, today, open, theme, onTheme, backup, cl
       <section className="list" style={group} aria-label="Veri ve görünüm">
         <Row icon="moon" color="indigo" title="Görünüm" value={THEMES.find(t => t[0] === theme)?.[1]} onClick={nextTheme} />
         <Row icon="cloud" color="cyan" {...cloudRow(cloud, Object.keys(members).length, open)} />
+        {kkPaylasim !== undefined && (
+          <Row icon="alert" color="gray" title="Uygulama kaydını paylaş" sub="Hata olursa geliştiriciye gönderilir"
+            value={kkPaylasim === true ? "Açık" : kkPaylasim === false ? "Kapalı" : "Seçilmedi"} onClick={() => open({ name: "kkPaylasim" })} />
+        )}
         {cloud?.familyId && cloud.user && (
           <Row icon="people" color="indigo" title="Aile üyeleri"
             sub={cloud.current?.admin ? "Üye davet edin: davet kodu oluşturup gönderin" : "Hesabı kimlerle paylaştığınızı görün"}
@@ -190,6 +195,10 @@ export default function Ayarlar({ state, today, open, theme, onTheme, backup, cl
           <span className="t-cap">Test</span>
           <section className="list" style={group} aria-label="Test">
             <Row icon="spark" color="gray" title="Test ekranları" sub="Ekranları örnek veriyle, baştan açın · yalnız test sürümünde görünür" href="/?test" />
+            <Row icon="alert" color="gray" title="Geliştirici kipi açık"
+              sub={kkPaylasim === true ? "Sorunsuz dakikaların kaydı da tutulur ve geliştiriciye gönderilir"
+                : kkPaylasim === false ? "Sorunsuz dakikaların kaydı da tutulur. Paylaşım kapalı olduğundan cihazınızda kalır."
+                : "Sorunsuz dakikaların kaydı da tutulur. Paylaşım seçilmediğinden cihazınızda kalır."} />
           </section>
         </>
       )}

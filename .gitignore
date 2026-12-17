@@ -41,6 +41,8 @@ public/ocr/
 # Simülatör ekran görüntüleri ve Xcode türev çıktıları
 logs/*.png
 logs/canli-sunucu.pid
+# Uygulama kaydı (geliştirme sunucusunda yazılan kara kutu satırları; vite.config.js)
+logs/kara-kutu/
 ios/App/build/
 ios/App/DerivedData/
 

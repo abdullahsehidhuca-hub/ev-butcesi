@@ -1,6 +1,10 @@
 import React, { Suspense, lazy } from "react";
 import ReactDOM from "react-dom/client";
 import { TEST_TOOLS } from "./v3/testTools.js";
+import { kur as karaKutuKur } from "./v3/karaKutuTarayici.js";
+
+// Uygulama kaydı (kara kutu) ilk çizimden önce kurulur ki açılıştaki istekler ve hatalar da kayda girsin.
+karaKutuKur();
 
 // Kök adres (/) ve /v3 yeni arayüzü (src/v3) açar; eski uygulama /eski adresinde kalır (11 Kasım 2026:
 // onaylı tasarım depoya alındı, ana ekran uygulamasının başlangıç adresi / olduğu için kök v3'e verildi).

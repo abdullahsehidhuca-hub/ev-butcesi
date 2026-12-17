@@ -190,3 +190,11 @@ test("çoklu bütçe: ikinci bütçe b- kimliğiyle kurulur, davetle katılan ke
   await denied(req("PUT", `families/${FID}/name`, JOINER, "x"), "üye adı değiştiremez");
   await ok(req("PUT", `userBudgets/${JOINER}/${FID}`, ADMIN, null), "kurucu üyenin listesinden bütçeyi siler");
 });
+
+test("uygulama kaydı (errorLogs) istemciye kapalı: kendi kaydını bile okuyamaz ve yazamaz; yalnız sunucu yazar", async () => {
+  await denied(req("PUT", `errorLogs/${ADMIN}/k1`, ADMIN, { zaman: 1, neden: "sorunlu", kayit: "x" }), "kendi yoluna yazma");
+  await denied(req("GET", `errorLogs/${ADMIN}`, ADMIN), "kendi kaydını okuma");
+  await denied(req("GET", "errorLogs", STRANGER), "bütün kayıtları okuma");
+  await denied(req("PUT", `errorLogCounters/${ADMIN}`, ADMIN, { gun: "2026-12-16", sayi: 0 }), "günlük sayacı sıfırlama");
+  await ok(req("PUT", `errorLogs/${ADMIN}/k1`, "owner", { zaman: 1, neden: "sorunlu", kayit: "x" }), "sunucu (tam yetki) yazar");
+});

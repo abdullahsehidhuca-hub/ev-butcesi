@@ -89,6 +89,17 @@
         ".read": "$uid === auth.uid",
         ".write": "auth != null && $uid === auth.uid"
       }
+    },
+    "errorLogs": {
+      ".read": false,
+      ".write": false,
+      "$uid": {
+        ".indexOn": ["zaman"]
+      }
+    },
+    "errorLogCounters": {
+      ".read": false,
+      ".write": false
     }
   }
 }

@@ -52,6 +52,7 @@ export const SCENARIOS = [
   { id: "basla", group: "Hoş geldiniz", title: "Kurulum özeti ve Başla", sub: "Atlanmış adımlarla özet · Başla mavi, satıra dokununca adıma gider", build: () => skip(withIncome(withCard(withBank(fresh("cards")))), ["expense", "fixed", "catVariable"]) },
   { id: "dolu", group: "Özet", title: "Dolu özet", sub: "İki kişilik örnek bütçe, ay ortası", build: dolu.buildSampleState },
   { id: "harclik", group: "Özet", title: "Haftalık harçlık ve talimat aktarımı", sub: "Konfor kartı, talimat hesabı, bankayla karşılaştırma hatırlatması", build: separateFull },
+  { id: "paylasim", group: "Ayarlar", icon: "alert", title: "Uygulama kaydı paylaşımı", sub: "Bütçe açılınca bir kez sorulur · iki eşit seçenek; Ayarlar › Uygulama kaydını paylaş ve Test › Geliştirici kipi", build: dolu.buildSampleState, cloud: { start: "synced" }, note: "Soruyu yeniden görmek için Baştan yükle'ye dokunun. Test hesabında kayıt hiçbir yere gönderilmez." },
   { id: "ayarlar", group: "Ayarlar", title: "Ayarlar · hesaplar ve haftalık yükleme", sub: "Konfor kartına dokunup haftalık yüklemeyi görün", build: separateFull, tab: "settings" }
 ];
 

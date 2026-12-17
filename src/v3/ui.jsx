@@ -109,9 +109,21 @@ export function Sheet({ title, onClose, children }) {
   useEffect(() => {
     const opener = document.activeElement;
     // Form alanı yoksa (onay çekmecesi) odak "Vazgeç"e gider; Enter yanlışlıkla silmesin.
-    const first = panel.current?.querySelector(".v3-sheet-body input, .v3-sheet-body select") || panel.current?.querySelector(".v3-cancel");
+    // Ne alan ne Vazgeç varsa (seçenek çekmecesi) odak Kapat'a gider; seçeneklerden biri önceden seçilmiş gibi görünmesin.
+    const first = panel.current?.querySelector(".v3-sheet-body input, .v3-sheet-body select") || panel.current?.querySelector(".v3-cancel") || panel.current?.querySelector(".v3-sheet-x");
     first?.focus();
-    const onKey = e => { if (e.key === "Escape") close.current(); };
+    // Tab odağı çekmecede tutar: arka plandaki öğelere geçilmez (aria-modal).
+    const onKey = e => {
+      if (e.key === "Escape") { close.current(); return; }
+      if (e.key !== "Tab" || !panel.current) return;
+      const list = [...panel.current.querySelectorAll("button:not([disabled]), [href], input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex='-1'])")].filter(el => el.offsetParent !== null);
+      if (!list.length) return;
+      const i = list.indexOf(document.activeElement);
+      if (i === -1 || (e.shiftKey && i === 0) || (!e.shiftKey && i === list.length - 1)) {
+        e.preventDefault();
+        list[e.shiftKey ? list.length - 1 : 0].focus();
+      }
+    };
     document.addEventListener("keydown", onKey);
     const offBack = pushBack(() => close.current());
     return () => { document.removeEventListener("keydown", onKey); offBack(); opener?.focus?.(); };
