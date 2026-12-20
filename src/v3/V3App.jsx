@@ -34,6 +34,9 @@ import OdemeSecenekSheet from "./screens/OdemeSecenekSheet.jsx";
 import KurulumBilgiSheet from "./screens/KurulumBilgiSheet.jsx";
 import { PaySheet, AccountSheet, CategorySheet, ObligationSheet, InstallmentSheet, PayDaySheet, ResetSheet, ConfirmSheet } from "./Sheets.jsx";
 import { isExpenseAccount } from "./setupGuide.js";
+import { kkEkran, kkVeri, kkDogrulama, kkHata, kkBulut, kkPaylasim, kkDenetimAyarla } from "./karaKutuTarayici.js";
+import { paylasimTercihi, paylasimKaydet } from "./karaKutu.js";
+import PaylasimSheet from "./screens/PaylasimSheet.jsx";
 import "./v3.css";
 
 // Hesap ve aile çekmeceleri Firebase'i doğrudan kullanır; tembel yüklenir ki Firebase kodu ilk çizimi geciktirmesin.
@@ -74,7 +77,7 @@ export default function V3App({ sample }) {
   const userRef = useRef(null);
 
   // Buluttan gelen veri (aile üyesinin değişikliği ya da ilk yükleme) durumun yerine geçer.
-  const replaceState = useCallback(next => { stateRef.current = next; setState(next); }, []);
+  const replaceState = useCallback(next => { kkVeri(stateRef.current, next, "bulut"); stateRef.current = next; setState(next); }, []);
   // Örnek veri modunda bulut kapalıdır; örnek veri hiçbir zaman Firebase'e yazılmaz. Giriş ve bütçe senaryoları
   // (testScenarios.js › cloud) bellekteki sahte hesapla (testCloud.js) çalışır; cloudOn giriş ve hesap ekranlarını açar.
   const realCloud = useCloud({ enabled: !sample, stateRef, replaceState, baseKey: CLOUD_BASE_KEY, localCopyKey: LOCAL_COPY_KEY });
@@ -85,6 +88,25 @@ export default function V3App({ sample }) {
   const synced = cloud.status === "synced" || cloud.status === "offline";
 
   useEffect(() => { document.title = "Ev Bütçesi"; }, []);
+  // Uygulama kaydı (karaKutu.js): her veri değişikliğinden sonra tutarlılık ve bu dönemin hesabı denetlenir; bulut durumu yazılır.
+  useEffect(() => {
+    kkDenetimAyarla((s, veriDenetimi) => veriDenetimi(s, computePeriod(s, periodOf(sample ? sample.SAMPLE_TODAY : today(), s.settings.payDay))));
+    return () => kkDenetimAyarla(null);
+  }, []);
+  useEffect(() => { if (cloudOn) kkBulut(cloud.status, cloud.status === "error" ? cloud.error : null); }, [cloud.status]);
+  // Paylaşım tercihi hesaba bağlı (bu cihazda); gönderim yalnız gerçek oturumla ve tercih "Açık"ken yapılır.
+  const uid = cloud.user?.uid || null;
+  const [kkTercih, setKkTercih] = useState(null);
+  const kkSoruldu = useRef(false);
+  useEffect(() => { setKkTercih(paylasimTercihi(uid)); }, [uid]);
+  useEffect(() => { kkPaylasim(sample ? null : cloud.user, kkTercih === true); }, [cloud.user, kkTercih]);
+  const kkSec = deger => {
+    if (!paylasimKaydet(uid, deger)) return false;
+    setKkTercih(deger);
+    setSheet(null);
+    setToast(deger ? "Uygulama kaydı paylaşımı açıldı" : "Uygulama kaydı paylaşımı kapatıldı");
+    return true;
+  };
   // Test ekranlarındaki "yükleniyor" senaryosunda oturum hiç gelmez; giriş ekranına geçilmesin diye zamanlayıcı kurulmaz.
   useEffect(() => { if (sample?.cloud?.start === "loading") return; const t = setTimeout(() => setAuthSlow(true), 5000); return () => clearTimeout(t); }, []);
 
@@ -116,11 +138,13 @@ export default function V3App({ sample }) {
   const commit = useCallback(fn => {
     try {
       const next = stampCreatedBy(stateRef.current, fn(stateRef.current), userRef.current);
+      kkVeri(stateRef.current, next);
       stateRef.current = next;
       setState(next);
       return null;
     } catch (e) {
-      if (e instanceof ValidationError) return e.errors;
+      if (e instanceof ValidationError) { kkDogrulama(e.errors); return e.errors; }
+      kkHata("veri", e);
       return [e?.message || "beklenmeyen bir hata oluştu"];
     }
   }, []);
@@ -244,7 +268,7 @@ export default function V3App({ sample }) {
     });
     setToast(errs ? errs[0] : `${list.length} harcama ev bütçesine eklendi`);
   };
-  const reloadSample = () => { testCloud?.reset(); setSheet(null); commit(() => sample.buildSampleState()); setOverrides({}); setToast("Örnek veri yeniden yüklendi"); };
+  const reloadSample = () => { if (testCloud && uid) { paylasimKaydet(uid, null); setKkTercih(null); kkSoruldu.current = false; } testCloud?.reset(); setSheet(null); commit(() => sample.buildSampleState()); setOverrides({}); setToast("Örnek veri yeniden yüklendi"); };
   // Yapay zekâ çağrıları oturum jetonuyla yapılır; örnek veri modunda kapalıdır (giriş çekmecesi de yoktur).
   const aiUser = sample ? null : cloud.user;
   const toLogin = cloudOn ? () => setSheet({ name: "login" }) : null;
@@ -308,6 +332,13 @@ export default function V3App({ sample }) {
   const authWaiting = cloudOn && cloud.status === "loading" && !cloud.user;
   const gate = cloudOn && (cloud.status === "signedOut" || cloud.status === "noFamily" || cloud.status === "choose" || (authWaiting && (cloud.hint === "signedOut" || (!cloud.hint && authSlow))));
   const authPending = authWaiting && !cloud.hint && !authSlow;
+  // Ekran adı uygulama kaydına (giriş ekranları dahil); paylaşım sorusu bütçe açıldıktan sonra, başka çekmece yokken bir kez.
+  useEffect(() => { kkEkran(gate || authPending ? (cloud.status === "choose" ? "butce-secimi" : "giris") : tab, sheet?.name || null); });
+  useEffect(() => {
+    if (gate || authPending || !uid || !synced || kkTercih !== null || kkSoruldu.current || sheet) return;
+    kkSoruldu.current = true;
+    setSheet({ name: "kkPaylasim", ilk: true });
+  });
   if (gate || authPending) {
     return (
       <div className="v3">
@@ -366,12 +397,14 @@ export default function V3App({ sample }) {
         {tab === "plan" && <Odemeler {...common} onPay={pay} onAdd={Object.keys(state.accounts).length ? () => setSheet({ name: "obligation", kind: "fixed" }) : null}
           onTrial={Object.keys(state.accounts).length ? () => setSheet({ name: "trial" }) : null}
           onItem={it => setSheet(it.type === "card" ? { name: "blocked" } : { name: "obligationEdit", id: it.obligationId })} />}
-        {tab === "settings" && <Ayarlar {...common} theme={theme} onTheme={setTheme} backup={backup} cloud={cloudOn ? cloud : { status: "off" }} onLogOut={logOut} />}
+        {tab === "settings" && <Ayarlar {...common} theme={theme} onTheme={setTheme} backup={backup} cloud={cloudOn ? cloud : { status: "off" }} onLogOut={logOut}
+          kkPaylasim={uid ? kkTercih : undefined} />}
       </main>
 
       <TabBar tab={tab} onTab={go} onAdd={() => setSheet({ name: "quick" })} />
 
-      {sheet?.name === "quick" && <EkleSheet {...props} initialMethod={sheet.method} onNeedAccount={(type, method) => setSheet({ name: "account", type, payMethod: method, back: { name: "quick", method } })} onSaved={a => setToast(`${fmt(a)} eklendi`)} />}
+      {sheet?.name === "quick" && <EkleSheet {...props} initialMethod={sheet.method} onNeedAccount={(type, method) => setSheet({ name: "account", type: type || "bank", payMethod: method, back: { name: "quick", method } })} onSaved={a => setToast(`${fmt(a)} eklendi`)} />}
+      {sheet?.name === "kkPaylasim" && <PaylasimSheet ilk={!!sheet.ilk} deger={kkTercih} onSec={kkSec} onClose={close} />}
       {sheet?.name === "resolve" && <CozSheet state={state} today={todayDate} overrides={overrides} onClose={close} onApply={apply} />}
       {sheet?.name === "balance" && <BakiyeSheet {...props} onToast={setToast} onStatement={() => setSheet({ name: "statement", back: { name: "balance" } })}
         onToBudget={() => setSheet({ name: "toBudget", back: { name: "balance" } })}

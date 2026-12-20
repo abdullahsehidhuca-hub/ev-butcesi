@@ -1,5 +1,5 @@
-// Birikimden serbest tutara aktarım: birikim hesabından harcama hesabına para geçer ve bu dönemin serbest
-// tutarına eklenir. Gelir sayılmaz; birikim hesabının bakiyesi düştüğü için hedefin biriken tutarı da düşer.
+// Birikimden bütçe hesabına aktarım: birikim hesabından harcama hesabına para geçer ve Kalan o kadar
+// artar. Gelir sayılmaz; birikim hesabının bakiyesi düştüğü için hedefin biriken tutarı da düşer.
 import { useState } from "react";
 import { savingsToBudget, balanceOf, ratesOf, toBase, formatUnits } from "../../core/index.js";
 import { Sheet, Field, SelectField, ErrorText, Actions, Form } from "../ui.jsx";
@@ -37,13 +37,13 @@ export default function BirikimAktarSheet({ state, commit, onClose, today, onToa
     if (foreign && !into && tl == null) return setErrors([`${from.currency} kuru girilmemiş; hesaba giren tutarı yazın`]);
     const errs = commit(s => savingsToBudget(s, { fromAccountId, toAccountId, amount: minor, toAmount: into || undefined, id: newId(), date: today, now: new Date() }));
     if (errs) return setErrors(errs);
-    onToast?.("Birikimden serbest tutara aktarıldı");
+    onToast?.("Birikimden bütçe hesabına aktarıldı");
     onClose();
   };
 
   return (
-    <Sheet title="Birikimden serbest tutara aktar" onClose={onClose}>
-      <p className="v3-sheet-text">Aktarılan tutar bu dönemin serbest tutarına eklenir ve birikimden düşer. Gelir olarak sayılmaz.</p>
+    <Sheet title="Birikimden bütçe hesabına aktar" onClose={onClose}>
+      <p className="v3-sheet-text">Aktarılan tutar kadar Kalan artar. Gelir olarak sayılmaz.</p>
       {!sources.length ? (
         <>
           <p className="v3-sheet-text">Birikim hesabı yok. Önce Ayarlar'dan bir birikim hesabı ekleyin.</p>

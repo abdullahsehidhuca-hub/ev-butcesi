@@ -189,13 +189,25 @@ export const allowanceSources = (state, id, currency) => Object.values(state.acc
 // side: kurulumdan açılınca hesabın tarafı. "income" maaş · birikim · nakit, "expense" otomatik ödemeler · kredi kartı
 // aktarımları · günlük harcama türlerini sunar ve hesaba purpose yazar; "card" yalnız kredi kartı ekler.
 const PLACEHOLDER = { salary: "Örn: Ziraat maaş hesabı", savings: "Örn: Vadeli birikim", cash: "Örn: Cüzdan", autopay: "Örn: Talimat hesabı", cardTransfer: "Örn: Kart ödeme hesabı", daily: "Örn: Konfor kartı" };
-export function AccountSheet({ state, commit, onClose, today, initialType, payMethod, side }) {
+// Ayarlar'dan açılınca (side ve initialType yok) önce hesabın tarafı seçilir; taraf ve tür seçilmeden kaydedilmez.
+// Kurulum adımları tarafı side ile verir; hızlı eklemeden gelen initialType eski tür seçimini açar.
+// Birikim üçüncü taraftır: tür sorulmaz, hesap bütçe toplamına girmez.
+const SIDES = [{ value: "income", label: "Bütçe hesabı" }, { value: "savings", label: "Birikim hesabı" }, { value: "expense", label: "Gider takibi hesabı" }, { value: "card", label: "Kredi kartı" }];
+
+export function AccountSheet({ state, commit, onClose, today, initialType, payMethod, side: fixedSide }) {
+  const asks = !fixedSide && !initialType;
+  const [pickedSide, setPickedSide] = useState(null);
+  const side = fixedSide || pickedSide;
   const purposes = side === "income" ? INCOME_PURPOSES : side === "expense" ? EXPENSE_PURPOSES : null;
-  const [purpose, setPurpose] = useState(purposes?.[0].value || null);
+  const [pickedPurpose, setPurpose] = useState(asks ? null : purposes?.[0].value || null);
+  const purpose = side === "savings" ? "savings" : pickedPurpose;
   const [typesInfo, setTypesInfo] = useState(false);
   const [name, setName] = useState("");
   const [pickedType, setType] = useState(side === "card" ? "credit" : ACCOUNT_TYPES.some(t => t.value === initialType) ? initialType : "bank");
-  const type = purposes ? purposeOf(purpose).type : pickedType;
+  const type = side === "card" ? "credit" : purposes ? purposeOf(purpose)?.type || "bank" : pickedType;
+  // Taraf değişince tür sıfırlanır; ad, para birimi ve bakiye kalır.
+  const pickSide = v => { setPickedSide(v); setPurpose(null); };
+  const missing = asks && (!side ? "Kaydetmek için hesabın tarafını seçin." : purposes && !purpose ? "Kaydetmek için hesabın türünü seçin." : null);
   const [currency, setCurrency] = useState("TRY");
   const [balance, setBalance] = useState("");
   const [cutoff, setCutoff] = useState("");
@@ -205,9 +217,10 @@ export function AccountSheet({ state, commit, onClose, today, initialType, payMe
   const credit = type === "credit";
   const prepaid = type === "prepaid";
   // Haftalık yükleme kurulumda yalnız günlük harcama hesabında sorulur.
-  const sources = credit || (purposes && purpose !== "daily") ? [] : allowanceSources(state, null, prepaid ? "TRY" : currency);
+  const sources = credit || side === "savings" || (purposes && purpose !== "daily") ? [] : allowanceSources(state, null, prepaid ? "TRY" : currency);
 
   const save = () => {
+    if (purposes && !purpose) return setErrors(["hesabın türünü seçin"]);
     if (!name.trim()) return setErrors(["hesabın adını yazın"]);
     const minor = parseBalance(balance);
     if (minor == null) return setErrors(["bakiyeyi rakamla yazın, örneğin 48.265,44"]);
@@ -217,7 +230,7 @@ export function AccountSheet({ state, commit, onClose, today, initialType, payMe
       const id = newId();
       // Kartta borç eksi bakiye olarak tutulur (çekirdek kuralı); kesim ve son ödeme günü isteğe bağlıdır.
       const card = credit ? { ...(cutoff ? { cutoffDay: Number(cutoff) } : {}), ...(payment ? { paymentDay: Number(payment) } : {}) } : {};
-      let next = addAccount(s, { id, name: name.trim(), type, currency: prepaid ? "TRY" : currency, ...card, ...(purposes ? { purpose } : {}), ...(payMethod ? { payMethod } : {}), opening: { date: today, balance: credit ? -Math.abs(minor) : minor } });
+      let next = addAccount(s, { id, name: name.trim(), type, currency: prepaid ? "TRY" : currency, ...card, ...(purposes || side === "savings" ? { purpose } : {}), ...(payMethod ? { payMethod } : {}), opening: { date: today, balance: credit ? -Math.abs(minor) : minor } });
       if (!s.settings.defaultAccountId && !credit && !prepaid && side !== "expense" && purpose !== "savings") next = { ...next, settings: { ...next.settings, defaultAccountId: id } };
       if (weekly) next = setAllowance(next, id, weekly, today);
       return next;
@@ -226,7 +239,7 @@ export function AccountSheet({ state, commit, onClose, today, initialType, payMe
   };
 
   return (
-    <Sheet title={side === "card" ? "Kredi kartı ekle" : side === "expense" ? "Gider takibi hesabı ekle" : "Hesap ekle"} onClose={onClose}>
+    <Sheet title={side === "card" ? "Kredi kartı ekle" : side === "expense" ? "Gider takibi hesabı ekle" : side === "savings" ? "Birikim hesabı ekle" : "Hesap ekle"} onClose={onClose}>
       {typesInfo ? (
         <>
           <dl className="setup-types">
@@ -236,12 +249,22 @@ export function AccountSheet({ state, commit, onClose, today, initialType, payMe
         </>
       ) : (
       <Form onSubmit={save}>
-        <Field label="Hesap adı" value={name} onChange={setName} placeholder={purposes ? PLACEHOLDER[purpose] : credit ? "Örn: Bonus kart" : prepaid ? "Örn: Konfor kartı, Multinet" : "Örn: Maaş hesabı"} />
-        {purposes ? <>
+        {asks && <>
+          <Chips label="Hesabın tarafı" value={pickedSide} options={SIDES} onChange={v => v && pickSide(v)} wrap />
+          {!side && <p className="v3-hint" style={{ margin: "-8px 4px 12px" }}>Bu seçim, bütçe toplamına hangi hesapların gireceğini belirler.</p>}
+          {side === "savings" && <p className="v3-hint" style={{ margin: "-8px 4px 12px" }}>{purposeOf("savings").info}</p>}
+        </>}
+        {asks && purposes && <>
           <Chips label="Tür" value={purpose} options={purposes} onChange={v => v && setPurpose(v)} wrap />
-          <p className="v3-hint" style={{ margin: "-8px 4px 4px" }}>{purposeOf(purpose).info}</p>
+          {purpose && <p className="v3-hint" style={{ margin: "-8px 4px 12px" }}>{purposeOf(purpose).info}</p>}
+        </>}
+        {(!asks || side) && <>
+        <Field label="Hesap adı" value={name} onChange={setName} placeholder={purposes || side === "savings" ? PLACEHOLDER[purpose] || "Örn: Maaş hesabı" : credit ? "Örn: Bonus kart" : prepaid ? "Örn: Konfor kartı, Multinet" : "Örn: Maaş hesabı"} />
+        {purposes ? <>
+          {!asks && <Chips label="Tür" value={purpose} options={purposes} onChange={v => v && setPurpose(v)} wrap />}
+          {!asks && purpose && <p className="v3-hint" style={{ margin: "-8px 4px 4px" }}>{purposeOf(purpose).info}</p>}
           <button type="button" className="v3-link" style={{ minHeight: 44, margin: "0 4px 8px" }} onClick={() => setTypesInfo(true)}>Türler hakkında bilgi</button>
-        </> : side !== "card" && <Chips label="Tür" value={type} options={ACCOUNT_TYPES} onChange={v => v && setType(v)} wrap />}
+        </> : side !== "card" && side !== "savings" && <Chips label="Tür" value={type} options={ACCOUNT_TYPES} onChange={v => v && setType(v)} wrap />}
         {prepaid && <p className="v3-hint" style={{ margin: "-8px 4px 14px" }}>Konfor kartı, yemek kartı (Setcard, Multinet) gibi önceden para yüklenen kart.</p>}
         {!credit && !prepaid && <SelectField label="Para birimi" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />}
         <Field label={credit ? "Güncel kart borcu" : "Bugünkü bakiye"} value={balance} onChange={setBalance} inputMode="decimal" placeholder="0,00"
@@ -251,9 +274,11 @@ export function AccountSheet({ state, commit, onClose, today, initialType, payMe
           <SelectField label="Son ödeme günü" value={payment} onChange={setPayment} options={DAYS_OPT} hint="Boş bırakılırsa kesimden 10 gün sonrası sayılır." />
         </>}
         <AllowanceFields f={allowance} sources={sources} />
-        {side && <p className="v3-hint" style={{ margin: "0 4px 12px" }}>{LATER_NOTE}</p>}
+        </>}
+        {fixedSide && <p className="v3-hint" style={{ margin: "0 4px 12px" }}>{LATER_NOTE}</p>}
         <ErrorText errors={errors} />
-        <Actions submit="Kaydet" onCancel={onClose} />
+        {missing && <p id="account-save-why" className="v3-hint" style={{ margin: "0 4px 8px" }}>{missing}</p>}
+        <Actions submit="Kaydet" onCancel={onClose} disabled={!!missing} />
       </Form>
       )}
     </Sheet>

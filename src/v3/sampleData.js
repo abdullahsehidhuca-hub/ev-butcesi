@@ -19,7 +19,7 @@ export function buildSampleState() {
   s = { ...s, settings: { ...s.settings, payDay: 15, defaultAccountId: "maas" } };
   s = addAccount(s, { id: "maas", name: "Maaş hesabı", type: "bank", currency: "TRY", opening: { date: "2026-11-15", balance: TL(805) } });
   s = addAccount(s, { id: "nakit", name: "Nakit", type: "cash", currency: "TRY", opening: { date: "2026-11-15", balance: TL(4200) } });
-  s = addAccount(s, { id: "birikim", name: "Birikim", type: "bank", currency: "TRY", opening: { date: "2026-11-15", balance: TL(0) } });
+  s = addAccount(s, { id: "birikim", name: "Birikim", type: "bank", currency: "TRY", purpose: "savings", opening: { date: "2026-11-15", balance: TL(0) } });
   // paymentDay: kartın son ödeme günü. minPaymentRate: asgari ödeme oranı — örnek değerdir,
   // gerçek oranı kullanıcı bankasına göre girer. İkisi de yalnızca v3 arayüzü tarafından okunur.
   s = addAccount(s, { id: "bonus", name: "Bonus kart", type: "credit", currency: "TRY", cutoffDay: 28, paymentDay: 10, minPaymentRate: 0.4, opening: { date: "2026-10-15", balance: 0 } });

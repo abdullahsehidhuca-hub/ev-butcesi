@@ -68,7 +68,7 @@ export default function BirikimSheet({ state, commit, onClose, today, open, onTo
       <div className="stack" style={{ gap: 18, margin: "0 4px" }}>
         <div className="stack gap2">
           <span className="num t-big">{fmt(v.savingsTotal)}</span>
-          <span className="t-sub">{v.savingsAccounts.length ? `Harcama hesabı dışındaki ${v.savingsAccounts.length} hesabın bugünkü TL karşılığı.` : "Henüz birikim hesabı yok."}{v.assets.missingRates.length ? ` ${v.assets.missingRates.join(", ")} kuru girilmediği için o varlıklar toplama katılmadı.` : ""}</span>
+          <span className="t-sub">{v.savingsAccounts.length ? `${v.savingsAccounts.length} birikim, döviz ve altın hesabının bugünkü TL karşılığı.` : "Henüz birikim hesabı yok."}{v.assets.missingRates.length ? ` ${v.assets.missingRates.join(", ")} kuru girilmediği için o varlıklar toplama katılmadı.` : ""}</span>
         </div>
 
         {v.savingsAccounts.length > 0 && (
@@ -97,7 +97,7 @@ export default function BirikimSheet({ state, commit, onClose, today, open, onTo
             <>
               <button type="button" className="pill blue" onClick={() => open({ name: "move", mode: "buy" })}>Para ayır / al</button>
               <button type="button" className="pill ghost" onClick={() => open({ name: "move", mode: "sell" })}>Bozdur</button>
-              {onToBudget && <button type="button" className="v3-link" style={{ padding: 0 }} onClick={onToBudget}>Serbest tutara aktar</button>}
+              {onToBudget && <button type="button" className="v3-link" style={{ padding: 0 }} onClick={onToBudget}>Bütçe hesabına aktar</button>}
             </>
           ) : (
             <button type="button" className="pill blue" onClick={() => open({ name: "account", back: { name: "savings" } })}>Birikim hesabı ekle</button>

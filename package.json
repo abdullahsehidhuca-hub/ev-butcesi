@@ -24,7 +24,8 @@
     "android:open": "cap open android",
     "android:paket": "node scripts/android-paket.mjs",
     "ai:model-dene": "node scripts/ai-model-dene.mjs",
-    "ai:kurulum": "node scripts/ai-kurulum.mjs"
+    "ai:kurulum": "node scripts/ai-kurulum.mjs",
+    "kayit:incele": "node scripts/kayit-incele.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.2",

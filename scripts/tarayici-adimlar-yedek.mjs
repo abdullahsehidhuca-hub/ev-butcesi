@@ -5,7 +5,7 @@ export default async function ({ click, check, has, sleep, esc, evalJs, text }) 
   const body = async () => String(await text());
   await check("Özet (yedek verisi)");
   await has("Yedek verisi", "Yedek verisi bandı");
-  await has("Serbest", "Ana rakam");
+  await has("Beklenen gelir", "Ana rakam");
   const hesapSayisi = await evalJs("document.querySelectorAll('.acct').length");
   console.log("  hesap kartı sayısı:", hesapSayisi); if (!(hesapSayisi >= 3)) throw new Error("hesap şeridi boş");
   await has("Son işlemler", "Son işlemler listesi");
@@ -17,7 +17,7 @@ export default async function ({ click, check, has, sleep, esc, evalJs, text }) 
   const satir = await evalJs("document.querySelectorAll('.v3-sheet .li').length");
   console.log("  işlem satırı:", satir); if (!(satir >= 5)) throw new Error("işlem listesi boş");
   await esc(); await sleep(300);
-  if ((await body()).includes("Kart blokesi")) { console.log(await click("Kart blokesi")); await sleep(400); await check("Kart blokesi"); await esc(); await sleep(300); }
+  if ((await body()).includes("Ekstreye girecek harcama")) { console.log(await click("Ekstreye girecek harcama")); await sleep(400); await check("Kart blokesi"); await esc(); await sleep(300); }
   if ((await body()).includes("dönemini kapatın")) { console.log(await click("dönemini kapatın")); await sleep(400); await check("Ay kapatma"); await esc(); await sleep(300); }
 
   console.log(await click("Ödemeler", ".tabs button")); await sleep(500); await check("Ödemeler");

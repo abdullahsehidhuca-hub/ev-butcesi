@@ -1,7 +1,7 @@
 // Bu turda eklenen akışların tarayıcı adımları (scripts/tarayici-deneme.mjs ile çalışır). Örnek veri kipi (/v3?ornek) gerekir.
 export default async function ({ click, type, check, has, sleep, esc, evalJs }) {
   await check("Özet");
-  await has("Serbest", "Ana rakam etiketi 'Serbest'");
+  await has("Kalan", "Ana rakam etiketi 'Kalan'");
   await has("Birikim ›", "Hesap şeridinde Birikim bağlantısı");
   const tabs = await evalJs("[...document.querySelectorAll('.tabs button')].map(b => b.textContent.trim()).join(',')");
   console.log("  sekmeler:", tabs);
@@ -21,6 +21,11 @@ export default async function ({ click, type, check, has, sleep, esc, evalJs }) 
   console.log(await click("Ayarlar", ".tabs button")); await sleep(500); await check("Ayarlar");
   await has("BİRİKİM VE HEDEFLER", "Ayarlar'da Birikim ve hedefler grubu");
   console.log(await click("Hesap ekle")); await sleep(400);
+  // Ayarlar'dan açılınca önce hesabın tarafı, sonra türü seçilir; seçilmeden ad alanı ve Kaydet yoktur.
+  await has("Kaydetmek için hesabın tarafını seçin.", "Taraf seçilmeden Kaydet'in nedeni yazıyor");
+  console.log(await click("Bütçe hesabı", ".v3-sheet button, .sheet button")); await sleep(300);
+  await has("Kaydetmek için hesabın türünü seçin.", "Tür seçilmeden Kaydet'in nedeni yazıyor");
+  console.log(await click("Birikim hesabı", ".v3-sheet button, .sheet button")); await sleep(300);
   console.log(await type("Hesap adı", "Dolar hesabı"));
   console.log(await type("Para birimi", "USD"));
   console.log(await type("Bugünkü bakiye", "100"));

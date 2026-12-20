@@ -1,13 +1,13 @@
 // İlk kurulum rehberi: hesap amaçları, kategori dalları ve kurulum adımlarının bilgi penceresi metinleri.
-// account.purpose hesabın hangi tarafta olduğunu söyler: gelir tarafı (maaş, birikim, nakit) ya da gider takibi
-// tarafı (otomatik ödemeler, kredi kartı aktarımları, günlük harcama). Amacı olmayan eski hesaplar gelir tarafında sayılır.
+// account.purpose hesabın hangi tarafta olduğunu söyler: gelir tarafı (maaş, nakit), birikim ya da gider takibi
+// tarafı (otomatik ödemeler, kredi kartı aktarımları, günlük harcama). Birikim ne gelir ne gider tarafındadır; bütçe
+// toplamına girmez. Amacı olmayan eski hesaplar gelir tarafında sayılır.
 // category.group: "fixed" (sabit gider) ya da "variable" (değişken gider); dalı olmayan eski kategori değişkendir.
 
 export const LATER_NOTE = "Bunu daha sonra Ayarlar'dan düzenleyebilirsiniz.";
 
 export const INCOME_PURPOSES = [
   { value: "salary", label: "Maaş hesabı", type: "bank", info: "Maaşınız ya da başka bir geliriniz bu banka hesabına yatar. Birden fazla maaşınız varsa her maaş hesabını ayrı ekleyin." },
-  { value: "savings", label: "Birikim hesabı", type: "bank", info: "Kenara koyduğunuz parayı bu hesapta tutarsınız. Birikime para ayırırken ve bütçeye geri aktarırken bu hesabı seçersiniz." },
   { value: "cash", label: "Nakit", type: "cash", info: "Elinizdeki nakit parayı bu hesapta takip edersiniz. Bu parayla yaptığınız harcamalar buradan düşer." }
 ];
 
@@ -22,7 +22,9 @@ export const CATEGORY_GROUPS = [
   { value: "variable", label: "Değişken gider" }
 ];
 
-export const purposeOf = value => [...INCOME_PURPOSES, ...EXPENSE_PURPOSES].find(p => p.value === value) || null;
+export const SAVINGS_PURPOSE = { value: "savings", label: "Birikim hesabı", type: "bank", info: "Bu hesap bütçe toplamına girmez. Kenara koyduğunuz parayı tutar ve Birikim ekranında görünür." };
+
+export const purposeOf = value => [...INCOME_PURPOSES, SAVINGS_PURPOSE, ...EXPENSE_PURPOSES].find(p => p.value === value) || null;
 export const isExpenseAccount = a => EXPENSE_PURPOSES.some(p => p.value === a?.purpose);
 export const isSavingsAccount = a => a?.purpose === "savings";
 export const groupOf = c => c?.group === "fixed" ? "fixed" : "variable";
@@ -34,7 +36,7 @@ export const STEP_INFO = {
     body: [
       "Maaşınızın ve diğer gelirlerinizin yattığı hesapları ekleyin. Bankada bugün görünen bakiyeyi yazın; uygulama bu rakamdan devam eder.",
       "İlk eklediğiniz hesap bütçe hesabınız olur. Harcama ve ödeme girerken önce bu hesap önerilir.",
-      "Tür olarak maaş hesabı, birikim hesabı ya da nakit seçersiniz. Birikime aktarırken yalnız bu adımda eklediğiniz hesaplar listelenir."
+      "Tür olarak maaş hesabı ya da nakit seçersiniz. Birikim hesabını kurulumdan sonra Ayarlar'dan ekleyebilirsiniz."
     ],
     types: INCOME_PURPOSES
   },

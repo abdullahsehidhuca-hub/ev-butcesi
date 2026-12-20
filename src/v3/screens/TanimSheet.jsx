@@ -53,7 +53,8 @@ export function AccountEditSheet({ state, commit, onClose, id, onToast, today })
   const [isDefault, setIsDefault] = useState(state.settings.defaultAccountId === id);
   // Kurulumda eklenen hesabın türü (amacı) kendi tarafındaki türler arasında değiştirilebilir; kayıtlı hesapta banka tipi korunur.
   const [purpose, setPurpose] = useState(a?.purpose || null);
-  const purposeOptions = !a?.purpose ? null : (isExpenseAccount(a) ? EXPENSE_PURPOSES : INCOME_PURPOSES).filter(p => !used || p.type === a.type);
+  // Birikim hesabının türü yoktur (üçüncü taraf); amacı olduğu gibi kalır.
+  const purposeOptions = !a?.purpose || a.purpose === "savings" ? null : (isExpenseAccount(a) ? EXPENSE_PURPOSES : INCOME_PURPOSES).filter(p => !used || p.type === a.type);
   const [errors, setErrors] = useState(null);
   const allowance = useAllowance(state, a);
   if (!a) return <Sheet title="Hesap" onClose={onClose}><p className="v3-sheet-text">Hesap bulunamadı.</p></Sheet>;

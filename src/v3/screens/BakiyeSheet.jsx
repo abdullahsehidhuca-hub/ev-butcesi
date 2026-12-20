@@ -6,7 +6,7 @@ import { reconcile, recordReconciliation, adjustBalance, cardTransferSummary, ma
 import { Sheet, Field, Actions, ErrorText, Form } from "../ui.jsx";
 import { parseBalance } from "../Sheets.jsx";
 import { newId } from "../store.js";
-import { balanceView, periodLabel, prevPeriod, fmt, dayNum, monthShort } from "../selectors.js";
+import { balanceView, periodLabel, fmt, dayNum, monthShort } from "../selectors.js";
 import { choiceText } from "./DevredenSheet.jsx";
 
 function Line({ label, value, note, strong, tone }) {
@@ -131,37 +131,32 @@ function Check({ state, commit, today, account, onDone }) {
 export default function BakiyeSheet({ state, commit, today, onClose, onToast, onStatement, onToBudget, onCarryover }) {
   const [checking, setChecking] = useState(null);
   const v = balanceView(state, today);
-  const b = v.bar;
   const account = v.banks.find(a => a.id === checking);
   const hasCard = Object.values(state.accounts).some(a => a.type === "credit");
-  const carry = v.summary.carry || { in: 0, fromSavings: 0 };
-  const cardLoad = v.summary.cardBudget?.load || 0;
   const estimate = carryoverOf(state, v.period).amount;
   // Son kapanan dönemin devredeni ve kararı (geri almak / değiştirmek için).
   const lastClosed = Object.keys(state.closedPeriods || {}).sort().at(-1);
   const last = lastClosed ? carryoverOf(state, lastClosed) : null;
 
   return (
-    <Sheet title="Serbest tutar" onClose={onClose}>
+    <Sheet title="Kalanın dökümü" onClose={onClose}>
       <div className="stack" style={{ gap: 18, margin: "0 4px" }}>
         <div className="stack gap2">
-          <span className={`num t-big${v.available < 0 ? " c-red" : ""}`}>{fmt(v.available)}</span>
-          <span className="t-sub">Bu dönem ödemeler, harcamalar ve bütçe ayrımı düşüldükten sonra serbest kalan.</span>
+          <span className={`num t-big${v.kalan < 0 ? " c-red" : ""}`}>{fmt(v.kalan)}</span>
+          <span className="t-sub">Bu tutarı dönem sonuna kadar harcayabilirsiniz.</span>
         </div>
 
-        <section aria-label="Serbest tutarın hesabı">
+        {/* Kalan = bütçe hesaplarındaki para + beklenen gelir − ödenecekler − kategorilere ayrılan (balanceView, seçenek B). */}
+        <section aria-label="Kalanın hesabı">
           <span className="t-cap" style={{ padding: 0 }}>Nasıl hesaplandı</span>
           <dl style={{ margin: 0 }}>
-            <Line label="Aylık bütçe (gelir)" value={`+${fmt(b.income)}`} note={b.received < b.income ? `${fmt(b.received)} alındı · ${fmt(b.income - b.received)} bekleniyor` : "Tamamı alındı"} />
-            <Line label="Düzenli ödemeler" value={fmt(-b.obligations)} note={b.pending > 0 ? `${fmt(b.pending)} henüz ödenmedi` : "Hepsi ödendi ya da otomatik"} />
-            <Line label="Harcandı" value={fmt(-b.spent)} />
-            {cardLoad > 0 && <Line label="Kart ekstresi" value={fmt(-cardLoad)} note="Ödendiği ayın bütçesinden ödenen kartların bu dönemki ekstresi" />}
-            {carry.in > 0 && <Line label={`${periodLabel(prevPeriod(v.period)).split(" ")[0]} açığı`} value={fmt(-carry.in)} note="Önceki dönemin açığı bu dönemden düşülsün dendi" />}
-            {carry.fromSavings > 0 && <Line label="Birikimden aktarılan" value={`+${fmt(carry.fromSavings)}`} note="Gelir değil; birikimden serbest tutara aktarıldı" />}
-            <Line label="Bütçelere ayrılan" value={fmt(-b.reserved)} note="Kategori limitlerinin henüz harcanmamış kısmı" />
-            <div className="sum-line"><Line label="Serbest" value={fmt(b.safe)} strong /></div>
+            <Line label="Bütçe hesaplarındaki para" value={fmt(v.budget)} note="Maaş hesapları ve nakit sayılır. Birikim, gider takibi, kart ve döviz sayılmaz." />
+            <Line label="Beklenen gelir" value={`+${fmt(v.expected)}`} note="Bu dönem henüz yatmamış gelir." />
+            <Line label="Ödenecekler" value={fmt(-v.blocked)} note={v.blockedItems.length ? v.blockedItems.map(i => `${i.name} ${fmt(i.open)}`).join(" · ") : undefined} />
+            <Line label="Kategorilere ayrılan" value={fmt(-v.reserved)} note="Kategori limitlerinin henüz harcanmamış kısmı." />
+            <div className="sum-line"><Line label="Kalan" value={fmt(v.kalan)} strong /></div>
             <Line label="Tahmini devreden" value={`~${fmt(estimate)}`} tone={estimate < 0 ? "c-red" : undefined}
-              note="Dönem kapanınca kesinleşir. Serbest tutara eklenmez; kapanışta birikime aktarma ya da açığı karşılama kararı sorulur." />
+              note="Dönem kapanınca kesinleşir. Kalana eklenmez. Birikime aktarmayı ya da açığı karşılamayı o zaman seçersiniz." />
           </dl>
           {last && last.amount !== 0 && (
             <dl style={{ margin: 0 }}>
@@ -169,7 +164,7 @@ export default function BakiyeSheet({ state, commit, today, onClose, onToast, on
             </dl>
           )}
           {last && last.amount !== 0 && onCarryover && <button type="button" className="v3-link" style={{ alignSelf: "flex-start", minHeight: 44, padding: 0 }} onClick={() => onCarryover(last.period)}>{last.pending ? "Devreden için karar ver" : "Devreden kararını gör ya da değiştir"}</button>}
-          {onToBudget && <button type="button" className="v3-link" style={{ alignSelf: "flex-start", minHeight: 44, padding: 0 }} onClick={onToBudget}>Birikimden serbest tutara aktar</button>}
+          {onToBudget && <button type="button" className="v3-link" style={{ alignSelf: "flex-start", minHeight: 44, padding: 0 }} onClick={onToBudget}>Birikimden bütçe hesabına aktar</button>}
         </section>
 
         <section aria-label="Bankadaki tutar">
@@ -185,9 +180,9 @@ export default function BakiyeSheet({ state, commit, today, onClose, onToast, on
             ))}
             <Line label="Bütçe hesapları toplamı" value={fmt(v.budget)} strong />
             {v.bank !== v.budget && <Line label="Tüm hesaplar toplamı" value={fmt(v.bank)} />}
-            <Line label="Bloke edilen tutar" value={fmt(-v.blocked)} tone="c-orange"
+            <Line label="Ödenecekler" value={fmt(-v.blocked)} tone="c-orange"
               note={v.blockedItems.length ? `Bu dönem bu hesaplardan çıkacak: ${v.blockedItems.map(i => `${i.name} ${fmt(i.open)}`).join(" · ")}` : "Bu dönem çıkacak ödeme kalmadı"} />
-            <div className="sum-line"><Line label="Bloke sonrası bankada kalan" value={fmt(v.afterBlocked)} strong tone={v.afterBlocked < 0 ? "c-red" : undefined} /></div>
+            <div className="sum-line"><Line label="Ödenecekler çıkınca bankada kalan" value={fmt(v.afterBlocked)} strong tone={v.afterBlocked < 0 ? "c-red" : undefined} /></div>
           </dl>
           <p className="t-meta" style={{ margin: "6px 0 0" }}>
             Harcamalar bankadan yapıldığı için referans bankadır. Banka uygulamanızdaki bakiye buradakinden farklıysa eksik ya da yanlış girilmiş bir kayıt var demektir. Kredi kartı borcu bu toplamda yoktur; ekstresi bloke içinde düşülür.

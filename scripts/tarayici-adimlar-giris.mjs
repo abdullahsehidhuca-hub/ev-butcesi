@@ -35,7 +35,7 @@ export default async function ({ click, type, check, has, sleep, evalJs, failure
   console.log(await type("E-posta", "deneme@ornek.com")); console.log(await type("Şifre", "123456")); await submit();
   await has("Hangi bütçeyi açmak istersiniz?", "Girişten sonra bütçe seçimi"); await has("İş yeri bütçesi");
   console.log(await click("Ana bütçe")); await sleep(600); await check("Ana bütçe açıldı");
-  await has("Serbest", "Uygulama açıldı");
+  await has("Beklenen gelir", "Uygulama açıldı");
 
   // Davet: yanlış kod, K7M2QX, doğrulama
   console.log(await click("Baştan yükle")); await sleep(600);
@@ -94,7 +94,7 @@ export default async function ({ click, type, check, has, sleep, evalJs, failure
   console.log(await click("Yeni bütçe kur")); await sleep(500); // Etiketler büyük harfle çizilir (innerText); metin textContent'ten denetlenir.
   if (!(await evalJs("[...document.querySelectorAll('.v3-label')].some(l => l.textContent === 'Bütçenin adı')"))) failures.push("Yeni bütçe kur çekmecesi"); else console.log("  ✔ Yeni bütçe kur çekmecesi");
   console.log(await click("Vazgeç")); await sleep(400);
-  console.log(await click("İş yeri bütçesi")); await sleep(600); await has("Serbest", "Seçimden sonra uygulama");
+  console.log(await click("İş yeri bütçesi")); await sleep(600); await has("Beklenen gelir", "Seçimden sonra uygulama");
 
   // Ayarlar · bütçe ve üyeler
   await open("butceler", "#settings"); await check("Ayarlar bütçe ve üyeler");
@@ -116,5 +116,5 @@ export default async function ({ click, type, check, has, sleep, evalJs, failure
   await net("butceler");
 
   // Eski senaryo bozulmadı
-  await open("dolu"); await check("Dolu özet"); await has("Serbest", "Dolu özet açıldı");
+  await open("dolu"); await check("Dolu özet"); await has("Beklenen gelir", "Dolu özet açıldı");
 }

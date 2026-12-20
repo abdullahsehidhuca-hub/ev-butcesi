@@ -1,8 +1,8 @@
 // Özet (taslak C1): özet kart + hesaplar şeridi + tek liste. İleriye dönük uyarı listenin ilk satırıdır.
-// Ana rakam "kullanılabilir" tutardır: gelir − düzenli ödemeler − harcama − bütçelere ayrılan.
-// Dokununca bankadaki tutar, bloke ve bankayla karşılaştırma çekmecesi açılır (BakiyeSheet).
+// Ana rakam Kalan'dır: bütçe hesaplarındaki para + beklenen gelir − ödenecekler − kategorilere ayrılan (balanceView).
+// Dokununca Kalan'ın dökümü, bankadaki tutar ve bankayla karşılaştırma çekmecesi açılır (BakiyeSheet).
 // Kurulum bitene kadar karşılama gösterilir: önce hesap düzeni sorulur, adımlar düzene göre değişir (setupSteps).
-// Kredi kartı varsa altında tek satır "Kart blokesi" durur; dokununca kart kart döküm açılır (BlokeSheet).
+// Kredi kartı varsa altında tek satır "Ekstreye girecek harcama" durur; dokununca kart kart döküm açılır (BlokeSheet).
 import { Fragment, useEffect, useRef, useState } from "react";
 import { pendingCarryover, formatUnits, balanceOf, nextAllowanceDate } from "../../core/index.js";
 import { Icon, Tile, SetupIcon, DateBadge, Avatar, Check } from "../components/ui.jsx";
@@ -289,7 +289,8 @@ export default function Ozet({ state, today, members = {}, overrides, open, onRe
   const nextMonth = paymentsView(state, o.period, today);
   const bv = balanceView(state, today);
   const bar = o.salaryBar;
-  const barTotal = Math.max(1, bar.income, bar.obligations + bar.spent + bar.reserved);
+  // Çubuk Kalan'ın denklemini gösterir: ödenecekler, kategorilere ayrılan ve kalan (seçenek B, balanceView).
+  const barTotal = Math.max(1, bv.blocked + bv.reserved + Math.max(0, bv.kalan));
   const pct = v => `${Math.max(0, v) / barTotal * 100}%`;
   const ahead = o.pace.diff > 0;
   const memberList = Object.values(members);
@@ -370,51 +371,46 @@ export default function Ozet({ state, today, members = {}, overrides, open, onRe
       )}
 
       <section className="card" aria-label="Bu dönem özeti">
-        <div className="row between baseline"><span className="t-sub b">Serbest</span><span className="t-sub">günde {fmt(o.perDay)}</span></div>
+        <div className="row between baseline"><span className="t-sub b">Kalan</span><span className="t-sub">günde {fmt(bv.perDay)}</span></div>
         <div className="row" style={{ gap: 10, flexWrap: "wrap" }}>
-          <span className={`num t-big${o.safe < 0 ? " c-red" : ""}`}>{fmt(o.safe)}</span>
+          <span className={`num t-big${bv.kalan < 0 ? " c-red" : ""}`}>{fmt(bv.kalan)}</span>
           {o.pace.plan > 0 && (
             <span className="badge" style={{ "--bc": ahead ? "var(--orange)" : "var(--green)" }}>
               {ahead ? `plandan ${fmt(o.pace.diff)} hızlı` : `plana göre ${fmt(-o.pace.diff)} geride`}
             </span>
           )}
         </div>
-        {bar.income > 0 ? (
-          <>
-            <div className="bar" style={{ marginTop: 4 }} aria-hidden="true">
-              <i style={{ width: pct(bar.paid), background: "var(--gray)" }} />
-              <i style={{ width: pct(bar.pending), background: "var(--gray)", opacity: .4 }} />
-              <i style={{ width: pct(bar.spent), background: "var(--blue)" }} />
-              <i style={{ width: pct(bar.reserved), background: "var(--blue)", opacity: .35 }} />
-              <i style={{ flex: 1, background: "var(--green)" }} />
-            </div>
-            <div className="row t-meta" style={{ gap: 12, flexWrap: "wrap" }}>
-              <span className="row" style={{ gap: 5 }}><span className="dot" style={{ background: "var(--gray)" }} />Ödemeler {fmtNum(bar.obligations)}</span>
-              <span className="row" style={{ gap: 5 }}><span className="dot" style={{ background: "var(--blue)" }} />Harcandı {fmtNum(bar.spent)}</span>
-              <span className="row" style={{ gap: 5 }}><span className="dot" style={{ background: "var(--blue)", opacity: .35 }} />Bütçelere ayrılan {fmtNum(bar.reserved)}</span>
-            </div>
-          </>
-        ) : (
+        <div className="bar" style={{ marginTop: 4 }} aria-hidden="true">
+          <i style={{ width: pct(bv.blocked), background: "var(--gray)" }} />
+          <i style={{ width: pct(bv.reserved), background: "var(--blue)", opacity: .35 }} />
+          <i style={{ flex: 1, background: "var(--green)" }} />
+        </div>
+        <div className="row t-meta" style={{ gap: 12, flexWrap: "wrap" }}>
+          <span className="row" style={{ gap: 5 }}><span className="dot" style={{ background: "var(--gray)" }} />Ödenecekler {fmt(bv.blocked)}</span>
+          <span className="row" style={{ gap: 5 }}><span className="dot" style={{ background: "var(--blue)", opacity: .35 }} />Kategorilere ayrılan {fmt(bv.reserved)}</span>
+          <span className="row" style={{ gap: 5 }}><span className="dot" style={{ background: "var(--green)" }} />Kalan {fmt(bv.kalan)}</span>
+        </div>
+        {bar.income === 0 && (
           <div className="row between" style={{ flexWrap: "wrap" }}>
             <span className="t-sub">Bu dönem için gelir girilmedi.</span>
             <button type="button" className="t-sub c-blue" style={{ minHeight: 44, fontWeight: 600 }} onClick={() => open({ name: "obligation", kind: "income" })}>Maaş ekle</button>
           </div>
         )}
-        <button type="button" className="why-btn" onClick={() => open({ name: "balance" })} aria-label={`Serbest tutarın dökümü: bütçe hesaplarında ${fmt(bv.budget)}, bloke ${fmt(bv.blocked)}`}>
+        <button type="button" className="why-btn" onClick={() => open({ name: "balance" })} aria-label={`Kalanın dökümünü aç: bütçe hesaplarında ${fmt(bv.budget)}, beklenen gelir ${fmt(bv.expected)}`}>
           <span className="stack gap2"><span className="t-meta">Bütçe hesaplarında</span><span className="num t-body b">{fmt(bv.budget)}</span></span>
-          <span className="stack gap2"><span className="t-meta">Bloke</span><span className="num t-body b c-orange">{fmt(bv.blocked)}</span></span>
+          <span className="stack gap2"><span className="t-meta">Beklenen gelir</span><span className="num t-body b">{fmt(bv.expected)}</span></span>
           <span className="t-sub c-blue" style={{ marginLeft: "auto", fontWeight: 500 }}>Döküm</span>
           <Icon name="chev" size={14} style={{ color: "var(--label3)" }} />
         </button>
         {hasCard && cb && (
-          <button type="button" className="why-btn" onClick={() => open({ name: "blocked" })} aria-label={`Kart blokesi ${fmt(cb.blocked)}. Kart kart dökümü göster`}>
+          <button type="button" className="why-btn" onClick={() => open({ name: "blocked" })} aria-label={`Ekstreye girecek harcama ${fmt(cb.blocked)}${cb.load > 0 ? `, bu dönem ekstresi ${fmt(cb.load)}` : cb.pending > 0 ? `, gelecek dönem ekstresi ${fmt(cb.pending)}` : ""}. Kartların dökümünü aç`}>
             <span className="stack gap2">
-              <span className="t-meta">Kart blokesi</span>
+              <span className="t-meta">Ekstreye girecek harcama</span>
               <span className="num t-body b c-orange">{fmt(cb.blocked)}</span>
             </span>
             {(cb.load > 0 || cb.pending > 0) && (
               <span className="stack gap2">
-                <span className="t-meta">{cb.load > 0 ? "Bu dönem ekstre" : "Gelecek dönem"}</span>
+                <span className="t-meta">{cb.load > 0 ? "Bu dönem ekstresi" : "Gelecek dönem ekstresi"}</span>
                 <span className="num t-body b">{fmt(cb.load > 0 ? cb.load : cb.pending)}</span>
               </span>
             )}

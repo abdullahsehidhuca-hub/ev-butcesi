@@ -224,3 +224,26 @@ test("Hesabın açılışından önce düşen talimatın gerçek tutarı açıl�
   assert.equal(item.open, 0);
   assert.equal(paymentsView(pre, "2026-11", "2026-11-26").paidCount, 1);
 });
+
+import { balanceView as kalanView, savingsView as birikimView } from "../src/v3/selectors.js";
+import { addAccount as hesapEkle } from "../src/core/index.js";
+
+test("Kalan (seçenek B) bütçe hesapları + beklenen gelir − ödenecekler − kategorilere ayrılan; birikim girmez", () => {
+  const v = kalanView(state, SAMPLE_TODAY);
+  assert.equal(v.kalan, v.budget + v.expected - v.blocked - v.reserved);
+  assert.ok(!v.banks.find(b => b.id === "birikim").budget);
+  // Motorun rakamı (dönem kapatma, Rapor) ayrı kalır.
+  assert.equal(v.available, overview(state, SAMPLE_TODAY).safe);
+  const sv = birikimView(state, SAMPLE_TODAY);
+  assert.ok(sv.savingsAccounts.some(a => a.accountId === "birikim"));
+  assert.ok(!sv.savingsAccounts.some(a => v.banks.find(b => b.id === a.accountId)?.budget));
+});
+
+test("İkinci gelir hesabı bütçeye ve Kalan'a girer, birikim listesine girmez", () => {
+  const s = hesapEkle(state, { id: "maas2", name: "İkinci maaş", type: "bank", currency: "TRY", purpose: "salary", opening: { date: SAMPLE_TODAY, balance: 500000 } });
+  const before = kalanView(state, SAMPLE_TODAY);
+  const after = kalanView(s, SAMPLE_TODAY);
+  assert.equal(after.budget - before.budget, 500000);
+  assert.equal(after.kalan - before.kalan, 500000);
+  assert.ok(!birikimView(s, SAMPLE_TODAY).savingsAccounts.some(a => a.accountId === "maas2"));
+});

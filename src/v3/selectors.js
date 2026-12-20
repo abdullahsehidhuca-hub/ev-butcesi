@@ -293,7 +293,12 @@ export function balanceView(state, today) {
     .filter(i => !i.paid && ((!i.auto && i.open > 0) || bankAutoPending(i, today)))
     .map(i => i.auto ? { ...i, open: i.amount } : i);
   const blocked = sum(blockedItems.map(i => i.open));
-  return { available: o.safe, bank, budget, banks, blocked, blockedItems, afterBlocked: budget - blocked, bar: o.salaryBar, period: o.period, summary: o.summary };
+  // Kalan (Özet'in ana rakamı, seçenek B): bütçe hesaplarındaki para + bu dönem henüz yatmamış gelir − ödenecekler −
+  // kategorilere ayrılan. Yalnız görünümde hesaplanır; motorun safeToSpend'i (dönem kapatma, devreden, Rapor) değişmez.
+  const expected = o.summary.income.expectedOpen;
+  const kalan = budget + expected - blocked - o.reserved;
+  const perDay = Math.floor(Math.max(0, kalan) / o.daysLeft / 100) * 100;
+  return { available: o.safe, kalan, perDay, expected, reserved: o.reserved, bank, budget, banks, blocked, blockedItems, afterBlocked: budget - blocked, bar: o.salaryBar, period: o.period, summary: o.summary };
 }
 
 // Hesap bakiyeleri ve TL hesapların toplamı (kredi kartı borcu eksi olarak düşer).
@@ -386,8 +391,8 @@ export function savingsView(state, today) {
   const emergency = emergencyFundTarget(state, period, { rates });
   const hasEmergency = goals.some(g => g.kind === "emergency");
   const main = mainAccountId(state);
-  // Konfor kartındaki para harcanmak için yüklenmiştir; birikim sayılmaz.
-  const savingsAccounts = assets.list.filter(a => a.accountId !== main && a.type !== "prepaid");
+  // Birikim üçüncü taraftır: bütçe ve gider takibi hesapları ile konfor kartı birikim sayılmaz; döviz ve altın sayılır.
+  const savingsAccounts = assets.list.filter(a => a.type !== "prepaid" && !isBudgetAccount(state.accounts[a.accountId]) && !isExpenseAccount(state.accounts[a.accountId]));
   return { rates, assets, goals, emergency, hasEmergency, main, savingsAccounts, savingsTotal: sum(savingsAccounts.map(a => a.tl || 0)) };
 }
 

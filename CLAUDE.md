@@ -257,6 +257,21 @@ Abdullah'ın zaman içindeki talep dilini ve çalışma tarzını gözlemle.
 Yeni davranış kuralı ekleme ihtiyacı doğarsa log'da not et ve sohbetin
 uygun bir yerinde öneri olarak sun.
 
+## Uygulama Kaydı (kara kutu) ve Canlı Test (16 Aralık 2026 kararı)
+
+Abdullah canlı testten sonra yalnız ekranda gördüğünü anlatır; hatayı uygulamanın kaydı söyler.
+
+- "X dakikadır kullanıyorum, kayıtları incele" ya da "şu ekranda sorun yaşadım" denince önce
+  `npm run kayit:incele -- --dakika X` çalıştırılır (dakika verilmediyse 60). Araç Mac'teki geliştirme
+  sunucusu kayıtlarını (`logs/kara-kutu/`, `npm run ios:canli` ve `npm run dev`) ve Firebase'e gönderilen
+  pencereleri (`errorLogs`, TestFlight'ta paylaşım açıkken) okur.
+- Düzeltme talebi dökümdeki bulgulardan yazılır: kural adı (eksik-islev, fazla-islev, etkisiz-dokunma,
+  cift-islem, bozuk-deger, yatay-tasma, tutarlilik, istek hataları), ekran, düğme ve öncesindeki adımlar.
+  Abdullah'ın anlattığı görünüm sorunu bunlarla birlikte ele alınır.
+- Doğru çalıştığı halde yanlış alarm veren düğmeye `data-kk` sözleşmesi eklenir ("veri", "cekmece",
+  "ekran", "ag", "yok"); kural `src/v3/karaKutu.js` › `eylemDegerlendir` içindedir.
+- Kayda tutar, açıklama, hesap/kart/kategori adı ve e-posta girmez; yeni kayıt satırı eklerken de girmemeli.
+
 ## Yasaklar
 
 - Yaltaklanma ("harika fikir", "çok iyi soru", "müthiş yaklaşım")
