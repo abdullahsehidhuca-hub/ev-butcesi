@@ -1,7 +1,7 @@
-// Kart blokesi dökümü. Ana ekranda tek satır ("Kart blokesi: X ₺"); dokununca kart kart toplam bloke,
+// Kart dökümü. Ana ekranda tek satır ("Ekstreye girecek harcama: X ₺"); dokununca kart kart toplam,
 // kesim ve son ödeme tarihi; karta dokununca o kartın harcamaları (tarih, açıklama, tutar, taksit).
-// Bloke: kart ödeme ayarı "harcandığı ayın bütçesinden" olan kalemler (src/core/cardBudget.js).
-// "Ödendiği ayın bütçesinden" olan kartlarda bu dönem ödenecek ekstre ve gelecek dönem yükü gösterilir.
+// Ekstreye girecek harcama (cb.blocked): kart ödeme ayarı "harcandığı dönemin bütçesinden" olan kalemler (src/core/cardBudget.js).
+// "Ödendiği dönemin bütçesinden" olan kartlarda bu dönem ödenecek ekstre ve gelecek dönem ekstresi gösterilir.
 import { useState } from "react";
 import { computePeriod } from "../../core/index.js";
 import { Sheet } from "../ui.jsx";
@@ -12,7 +12,7 @@ const day = d => `${dayNum(d)} ${monthShort(d)}`;
 function Items({ state, items, empty }) {
   if (!items.length) return <p className="t-sub" style={{ margin: 0, padding: 16 }}>{empty}</p>;
   return (
-    <ul className="list" style={{ listStyle: "none", margin: 0, padding: 0 }}>
+    <ul className="list" style={{ listStyle: "none", margin: 0, padding: 0, "--inset": "16px" }}>
       {items.map(i => (
         <li key={i.key} className="li" style={{ minHeight: 52 }}>
           <span className="stack grow gap2" style={{ minWidth: 0 }}>
@@ -33,16 +33,16 @@ export default function BlokeSheet({ state, onClose, period }) {
 
   if (card) {
     return (
-      <Sheet title={`${card.name} · bloke`} onClose={onClose}>
-        <button type="button" className="v3-link" style={{ minHeight: 44, padding: 0 }} onClick={() => setCardId(null)}>‹ Tüm kartlar</button>
-        <span className="t-cap" style={{ padding: 0 }}>Bu dönem bloke · {fmt(card.blocked)}</span>
-        <Items state={state} items={card.blockedItems} empty="Bu dönem bu kartla bloke edilen harcama yok." />
+      <Sheet title={card.name} onClose={onClose}>
+        <div><button type="button" className="v3-link" style={{ minHeight: 44, padding: 0 }} onClick={() => setCardId(null)}>‹ Tüm kartlar</button></div>
+        <span className="t-cap" style={{ display: "block", padding: "8px 0 4px" }}>Ekstreye girecek harcama · {fmt(card.blocked)}</span>
+        <Items state={state} items={card.blockedItems} empty="Bu dönem bu karttan ekstreye girecek harcama yok." />
         {card.loadItems.length > 0 && <>
-          <span className="t-cap" style={{ padding: 0 }}>Bu dönem ödenecek ekstre · {fmt(card.load)}</span>
+          <span className="t-cap" style={{ display: "block", padding: "8px 0 4px" }}>Bu dönem ödenecek ekstre · {fmt(card.load)}</span>
           <Items state={state} items={card.loadItems} />
         </>}
         {card.pendingItems.length > 0 && <>
-          <span className="t-cap" style={{ padding: 0 }}>Gelecek dönem yükü · {fmt(card.pending)}</span>
+          <span className="t-cap" style={{ display: "block", padding: "8px 0 4px" }}>Gelecek dönem ekstresi · {fmt(card.pending)}</span>
           <Items state={state} items={card.pendingItems} />
         </>}
         <div className="v3-actions"><button type="button" className="v3-submit" onClick={onClose}>Kapat</button></div>
@@ -51,16 +51,16 @@ export default function BlokeSheet({ state, onClose, period }) {
   }
 
   return (
-    <Sheet title={`Kart blokesi · ${fmt(cb.blocked)}`} onClose={onClose}>
-      <p className="v3-sheet-text">{periodLabel(period)} döneminde kartla yapılan ve bu dönemin bütçesinden ayrılan harcamalar. Ekstre ödenene kadar bu para kart için ayrılmış sayılır.</p>
-      <section className="list" aria-label="Kartlar">
+    <Sheet title={`Ekstreye girecek harcama · ${fmt(cb.blocked)}`} onClose={onClose}>
+      <p className="v3-sheet-text">{periodLabel(period)} döneminde kartla yaptığınız ve ekstreye girecek harcamalar. Ekstre, kartın bir dönemdeki borç dökümüdür.</p>
+      <section className="list" aria-label="Kartlar" style={{ "--inset": "16px" }}>
         {cb.cards.map(c => {
           const st = c.statements.at(-1);
           const sub = c.mode === "pay"
-            ? `Ödendiği ayın bütçesinden · bu dönem ekstre ${fmt(c.load)}${c.pending ? ` · gelecek dönem ${fmt(c.pending)}` : ""}`
-            : st ? `Kesim ${day(st.cutoff)} · son ödeme ${day(st.dueDate)}` : "Kesim günü girilmedi";
+            ? `Ödendiği dönemin bütçesinden · bu dönem ekstresi ${fmt(c.load)}${c.pending ? ` · gelecek dönem ${fmt(c.pending)}` : ""}`
+            : st ? `Hesap kesim ${day(st.cutoff)} · son ödeme ${day(st.dueDate)}` : "Kesim günü girilmedi. Ayarlar'dan kartı açıp girebilirsiniz.";
           return (
-            <button key={c.accountId} type="button" className="li" style={{ minHeight: 52 }} onClick={() => setCardId(c.accountId)} aria-label={`${c.name}, bloke ${fmt(c.blocked)}. Harcamaları göster`}>
+            <button key={c.accountId} type="button" className="li" style={{ minHeight: 52 }} onClick={() => setCardId(c.accountId)} aria-label={`Ekstreye girecek harcama ${fmt(c.blocked)}: ${c.name}. Harcamaları göster`}>
               <span className="stack grow gap2" style={{ minWidth: 0 }}>
                 <span className="t-body">{c.name}</span>
                 <span className="t-meta">{sub}</span>
@@ -69,7 +69,7 @@ export default function BlokeSheet({ state, onClose, period }) {
             </button>
           );
         })}
-        {!cb.cards.length && <p className="t-sub" style={{ margin: 0, padding: 16 }}>Kredi kartı eklenmedi.</p>}
+        {!cb.cards.length && <p className="t-sub" style={{ margin: 0, padding: 16 }}>Henüz kart yok. Ayarlar'dan kart ekleyebilirsiniz.</p>}
       </section>
       <div className="v3-actions"><button type="button" className="v3-submit" onClick={onClose}>Kapat</button></div>
     </Sheet>

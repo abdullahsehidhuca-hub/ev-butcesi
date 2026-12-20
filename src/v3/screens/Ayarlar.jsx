@@ -14,6 +14,8 @@ const KIND = { fixed: "Sabit ödeme", installment: "Taksit", debt: "Borç", inco
 const ACCOUNT_TYPE = { bank: "Banka hesabı", cash: "Nakit", credit: "Kredi kartı", debit: "Banka kartı", prepaid: "Ön ödemeli kart" };
 const join = (...parts) => parts.filter(Boolean).join(" · ");
 const byName = (a, b) => a.name.localeCompare(b.name, "tr");
+// Tarafı seçilmemiş eski TL hesap bütçe hesabı sayılır (selectors.js isBudgetAccount); satırda bu durum yazılır.
+const unsided = a => !purposeOf(a.purpose) && a.type !== "credit" && a.type !== "prepaid" && a.currency === "TRY";
 
 function Row({ icon, color, title, sub, value, onClick, tint, danger, href }) {
   const body = (
@@ -78,7 +80,7 @@ export default function Ayarlar({ state, today, open, theme, onTheme, backup, cl
             icon={a.type === "credit" || a.type === "prepaid" ? "card" : a.type === "cash" ? "cash" : "wallet"}
             color={a.type === "credit" ? "pink" : a.type === "prepaid" ? "orange" : a.id === main ? "indigo" : a.type === "cash" ? "teal" : "blue"}
             title={a.name}
-            sub={join(purposeOf(a.purpose)?.label || ACCOUNT_TYPE[a.type], a.currency !== "TRY" && a.currency, a.cutoffDay && `Kesim ${a.cutoffDay}`, a.paymentDay && `son ödeme ${a.paymentDay}`, state.settings.defaultAccountId === a.id && "Varsayılan")}
+            sub={join(purposeOf(a.purpose)?.label || (unsided(a) ? `${ACCOUNT_TYPE[a.type]} · tarafı seçilmemiş, bütçeye giriyor` : ACCOUNT_TYPE[a.type]), a.currency !== "TRY" && a.currency, a.cutoffDay && `Kesim ${a.cutoffDay}`, a.paymentDay && `son ödeme ${a.paymentDay}`, state.settings.defaultAccountId === a.id && "Varsayılan")}
             value={a.currency === "TRY" ? fmt(balanceOf(state, a.id, today)) : null}
             onClick={() => open({ name: "accountEdit", id: a.id })} />
         ))}

@@ -75,7 +75,7 @@ export default async function ({ click, type, check, has, sleep, esc, evalJs }) 
 
   // Rapor: dönem seçici, trend, hedefler.
   console.log(await click("Rapor", ".tabs button")); await sleep(500); await check("Rapor");
-  await has("Son 6 ay harcama", "Trend kartı");
+  await has("Son 6 dönemde harcama", "Trend kartı");
   await has("HEDEFLER", "Rapor'da hedefler");
   await has("Bu dönem", "İleri gidilemez etiketi");
   console.log(await click("Önceki dönem")); await sleep(400); await check("Rapor · Ekim");

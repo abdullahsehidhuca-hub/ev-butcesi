@@ -1,7 +1,7 @@
 // Rapor (taslak C5) — grafik yapısı B3'teki gibi: öneri kartları, harcama dağılımı halkası,
-// önümüzdeki 6 ay "ay sonunda kalan" çubukları; altında kategori limitleri.
+// önümüzdeki 6 dönem "dönem sonunda kalan" çubukları; altında kategori limitleri.
 // Halka en büyük 4 kategoriyi gösterir; yanındaki liste tüm kategorileri tutarıyla verir.
-// Dönem seçici geçmiş aylara gider (kapalı dönemler dondurulmuş özetten); "Son 6 ay" harcama trendini gösterir.
+// Dönem seçici geçmiş aylara gider (kapalı dönemler dondurulmuş özetten); "Son 6 dönemde harcama" trendini gösterir.
 import { useState } from "react";
 import { Tile, Icon } from "../components/ui.jsx";
 import { Donut, MonthBars } from "../components/charts.jsx";
@@ -69,7 +69,7 @@ export default function Rapor({ state, today, onCategory, onGoal, onSavings, onA
       )}
 
       {r.insights.length > 0 && <>
-        <span className="t-cap">Sana özel</span>
+        <span className="t-cap">Size özel</span>
         {r.insights.slice(0, 3).map(ins => {
           const cat = state.categories[ins.categoryId];
           return (
@@ -114,24 +114,24 @@ export default function Rapor({ state, today, onCategory, onGoal, onSavings, onA
         </div> : <span className="t-sub">{r.current ? "Bu dönemde henüz harcama yok." : "Bu dönemde harcama kaydı yok."}</span>}
       </section>
 
-      <section className="card" style={{ gap: 12 }} aria-label="Son 6 ay harcama">
-        <div className="row between baseline"><span className="t-body b">Son 6 ay harcama</span><span className="t-meta">bin ₺ · gerçekleşen</span></div>
+      <section className="card" style={{ gap: 12 }} aria-label="Son 6 dönemde harcama">
+        <div className="row between baseline"><span className="t-body b">Son 6 dönemde harcama</span><span className="t-meta">bin ₺ · gerçekleşen</span></div>
         <MonthBars months={trendMonths} />
         <span className="t-meta">
           {avg > 0
-            ? `Önceki ayların ortalaması ${fmt(avg)}; bu ay şimdiye kadar ${fmt(trend.at(-1).spent)}${trend.at(-1).spent > avg ? ", ortalamanın üstünde." : "."}`
-            : "Serbest harcamalar (düzenli ödemeler hariç); önceki aylar birikince ortalama görünür."}
+            ? `Önceki dönemlerin ortalaması ${fmt(avg)}. Bu dönem şimdiye kadar ${fmt(trend.at(-1).spent)}${trend.at(-1).spent > avg ? ", ortalamanın üstünde." : "."}`
+            : "Ödemeler hariç harcamalar. Önceki dönemler birikince ortalama görünür."}
         </span>
       </section>
 
-      <section className="card" style={{ gap: 12 }} aria-label="Önümüzdeki 6 ay">
-        <div className="row between baseline"><span className="t-body b">Ay sonunda kalan</span><span className="t-meta">bin ₺ · plan</span></div>
+      <section className="card" style={{ gap: 12 }} aria-label="Önümüzdeki 6 dönem">
+        <div className="row between baseline"><span className="t-body b">Dönem sonunda kalan</span><span className="t-meta">bin ₺ · plan</span></div>
         <MonthBars months={months} />
         <span className={`t-meta${negative.length ? " c-red" : ""}`}>
-          {negative.length ? `${monthOf(negative[0].period)} döneminde ödemeler ve bütçeler gelirin üstünde.` : ends ? `${ends.ending.join(", ")} ${monthOf(ends.period)} döneminde bitiyor; sonraki ay rahatlıyor.` : "Gelir − ödemeler − kategori bütçeleri."}
+          {negative.length ? `${monthOf(negative[0].period)} döneminde ödemeler ve bütçeler gelirin üstünde.` : ends ? `${ends.ending.join(", ")} ${monthOf(ends.period)} döneminde bitiyor, sonraki dönem rahatlıyor.` : "Gelir − ödemeler − kategori bütçeleri."}
         </span>
         <details className="why">
-          <summary className="t-sub c-blue">Aylık döküm</summary>
+          <summary className="t-sub c-blue">Dönem dökümü</summary>
           <ul className="stack" style={{ gap: 10, margin: 0, padding: 0, listStyle: "none" }}>
             {r.projection.map(m => (
               <li key={m.period} className="stack gap2">
@@ -164,7 +164,7 @@ export default function Rapor({ state, today, onCategory, onGoal, onSavings, onA
           );
         })}
       </section>
-      {r.current && <span className="t-meta" style={{ padding: "0 4px" }}>Dikey çizgi: aylık limitin bugüne düşen kısmı.</span>}
+      {r.current && <span className="t-meta" style={{ padding: "0 4px" }}>Dikey çizgi: dönem limitinin bugüne düşen kısmı.</span>}
       </>}
 
       {goals.length > 0 && <>

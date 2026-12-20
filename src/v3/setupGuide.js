@@ -89,7 +89,7 @@ export const STEP_INFO = {
     body: [
       "Kira, aidat, fatura gibi her dönem tekrarlanan giderleri bu adımda ekleyebilirsiniz. Kategori seçmeniz gerekmez. Her biri kendi adını taşıyan bir kategoriye bağlanır, bu adda bir kategori yoksa yenisi açılır. Raporlar kategorilere göre hazırlanır.",
       "Son ödeme gününü girerseniz gider, Ödemeler sekmesinde o güne göre listelenir. Girmezseniz dönemin ilk gününe yazılır. “Son ödeme günü” alanını şimdi doldurmanız gerekmez. Sonradan Ayarlar'da ya da Ödemeler sekmesinde gidere dokunup girebilirsiniz.",
-      "Ödendiği yer olarak kart seçerseniz tutar, kartın ekstresine, yani borç dökümüne kendiliğinden yazılır. Ayrıca bir işlem yapmanız gerekmez. Hesap seçip “Otomatik talimatla ödeniyor” seçeneğini işaretlerseniz tutar, ödeme gününe kadar Özet'teki Bloke bölümünde görünür. Günü gelince hesaptan düşer.",
+      "Ödendiği yer olarak kart seçerseniz tutar, kartın ekstresine, yani borç dökümüne kendiliğinden yazılır. Ayrıca bir işlem yapmanız gerekmez. Hesap seçip “Otomatik talimatla ödeniyor” seçeneğini işaretlerseniz tutar, ödeme gününe kadar Özet'te Ödenecekler tutarında görünür. Günü gelince hesaptan düşer.",
       "Diğer giderleri ödediğinizde Özet ya da Ödemeler listesinde giderin yanındaki onay düğmesine dokunup açılan ekranda “Ödendi” seçeneğini seçin.",
       "Tutarı değişen bir gider için ortalama tutarı yazıp “Tutarı her dönem değişiyor” kutusunu işaretleyebilirsiniz. Ödeme gününde gerçek tutarı, Ödemeler sekmesindeki “Gerçek tutarı gir” düğmesiyle girebilirsiniz."
     ]

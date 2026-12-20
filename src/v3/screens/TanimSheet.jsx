@@ -9,15 +9,18 @@ import {
 } from "../../core/index.js";
 import { Sheet, Field, SelectField, Chips, Actions, ErrorText, Form } from "../ui.jsx";
 import { parseAmount, amountText, symbolOf } from "../format.js";
-import { parseBalance, useAllowance, allowanceValue, allowanceSources, AllowanceFields } from "../Sheets.jsx";
+import { parseBalance, useAllowance, allowanceValue, allowanceSources, AllowanceFields, SIDES } from "../Sheets.jsx";
 import { periodLabel, prevPeriod, fmt, dayNum, monthShort } from "../selectors.js";
-import { INCOME_PURPOSES, EXPENSE_PURPOSES, CATEGORY_GROUPS, purposeOf, isExpenseAccount, groupOf } from "../setupGuide.js";
+import { INCOME_PURPOSES, EXPENSE_PURPOSES, CATEGORY_GROUPS, purposeOf, isExpenseAccount, isSavingsAccount, groupOf } from "../setupGuide.js";
 
 const byName = (a, b) => a.name.localeCompare(b.name, "tr");
 const DAYS = Array.from({ length: 31 }, (_, i) => ({ value: String(i + 1), label: `${i + 1}` }));
 const DAYS_OPT = [{ value: "", label: "Belirtilmedi" }, ...DAYS];
 const ACCOUNT_TYPES = [{ value: "bank", label: "Banka hesabı" }, { value: "cash", label: "Nakit" }, { value: "credit", label: "Kredi kartı" }, { value: "prepaid", label: "Ön ödemeli kart" }];
 const CURRENCY_OPTIONS = [{ value: "TRY", label: "Türk lirası (₺)" }, { value: "USD", label: "Dolar ($)" }, { value: "EUR", label: "Euro (€)" }, { value: "XAU", label: "Altın (gram)" }];
+// Hesabın tarafı (Hesap ekle'deki SIDES, kart hariç). Tarafı olmayan eski hesap null döner; motor onu bütçe hesabı sayar.
+const EDIT_SIDES = SIDES.filter(s => s.value !== "card");
+const sideOf = a => isSavingsAccount(a) ? "savings" : isExpenseAccount(a) ? "expense" : INCOME_PURPOSES.some(p => p.value === a?.purpose) ? "income" : null;
 const KIND = { fixed: "Sabit ödeme", installment: "Taksit", debt: "Borç", income: "Gelir" };
 const dateText = d => d ? `${dayNum(d)} ${monthShort(d)} ${d.slice(0, 4)}` : "";
 
@@ -51,16 +54,24 @@ export function AccountEditSheet({ state, commit, onClose, id, onToast, today })
   const [payment, setPayment] = useState(a?.paymentDay ? String(a.paymentDay) : "");
   const [minRate, setMinRate] = useState(a?.minPaymentRate ? String(Math.round(a.minPaymentRate * 100)) : "");
   const [isDefault, setIsDefault] = useState(state.settings.defaultAccountId === id);
-  // Kurulumda eklenen hesabın türü (amacı) kendi tarafındaki türler arasında değiştirilebilir; kayıtlı hesapta banka tipi korunur.
+  // Hesabın tarafı (bütçe · birikim · gider takibi) her zaman değiştirilebilir; kayıtlı hesapta banka/nakit tipi ve para
+  // birimi korunur, yalnız amaç (purpose) yazılır. Tarafı seçilmemiş eski hesapta seçim zorunlu değildir.
+  const origSide = sideOf(a);
+  const [side, setSide] = useState(origSide);
   const [purpose, setPurpose] = useState(a?.purpose || null);
-  // Birikim hesabının türü yoktur (üçüncü taraf); amacı olduğu gibi kalır.
-  const purposeOptions = !a?.purpose || a.purpose === "savings" ? null : (isExpenseAccount(a) ? EXPENSE_PURPOSES : INCOME_PURPOSES).filter(p => !used || p.type === a.type);
   const [errors, setErrors] = useState(null);
   const allowance = useAllowance(state, a);
   if (!a) return <Sheet title="Hesap" onClose={onClose}><p className="v3-sheet-text">Hesap bulunamadı.</p></Sheet>;
   const credit = type === "credit";
   const prepaid = type === "prepaid";
   const sources = credit ? [] : allowanceSources(state, id, prepaid ? "TRY" : currency);
+  // Kart ve ön ödemeli kartta taraf sorulmaz.
+  const sided = !credit && !prepaid;
+  const all = side === "income" ? INCOME_PURPOSES : side === "expense" ? EXPENSE_PURPOSES : null;
+  // Kayıtlı hesapta türüyle uyuşmayan türler gizlenir; hiçbiri uyuşmazsa hepsi sunulur (yalnız amaç yazılır, tip korunur).
+  const purposes = all && (used && all.some(p => p.type === a.type) ? all.filter(p => p.type === a.type) : all);
+  const pickSide = v => { setSide(v); setPurpose(v === origSide ? a.purpose : v === "savings" ? "savings" : null); };
+  const missing = sided && purposes && !purposes.some(p => p.value === purpose) ? "Kaydetmek için hesabın türünü seçin." : null;
 
   const save = () => {
     if (!name.trim()) return setErrors(["hesabın adını yazın"]);
@@ -71,7 +82,8 @@ export function AccountEditSheet({ state, commit, onClose, id, onToast, today })
     const weekly = sources.length ? allowanceValue(allowance, sources) : null;
     if (weekly?.error) return setErrors([weekly.error]);
     const errs = commit(s => {
-      const rec = { ...a, name: name.trim(), type: purposeOptions ? purposeOf(purpose).type : type, currency: prepaid ? "TRY" : currency, ...(purposeOptions ? { purpose } : {}) };
+      const rec = { ...a, name: name.trim(), type: sided && purposes && !used ? purposeOf(purpose).type : type, currency: prepaid ? "TRY" : currency };
+      if (sided && side) rec.purpose = side === "savings" ? "savings" : purpose; else delete rec.purpose;
       if (a.opening) rec.opening = { ...a.opening, balance: credit ? -Math.abs(minor) : minor };
       delete rec.cutoffDay; delete rec.paymentDay; delete rec.minPaymentRate;
       if (credit) {
@@ -100,11 +112,18 @@ export function AccountEditSheet({ state, commit, onClose, id, onToast, today })
     <Sheet title={`Hesap · ${a.name}`} onClose={onClose}>
       <Form onSubmit={save}>
         <Field label="Hesap adı" value={name} onChange={setName} placeholder={credit ? "Örn: Bonus kart" : "Örn: Maaş hesabı"} />
-        {purposeOptions && <Chips label="Tür" value={purpose} options={purposeOptions} onChange={v => v && setPurpose(v)} wrap />}
-        {purposeOptions ? null : used
-          ? <p className="v3-hint" style={{ margin: "0 4px 12px" }}>{ACCOUNT_TYPES.find(t => t.value === type)?.label}{currency !== "TRY" ? ` · ${currency}` : ""}. Kayıtları olan hesabın türü ve para birimi değiştirilemez.</p>
+        {sided && <>
+          <Chips label="Hesabın tarafı" value={side} options={EDIT_SIDES} onChange={v => v && pickSide(v)} wrap />
+          <div role="status">
+            <p className="v3-hint" style={{ margin: "-8px 4px 12px" }}>{side ? "Bu seçim, bütçe toplamına hangi hesapların gireceğini belirler." : "Tarafı seçilmemiş. Şu an bütçe hesabı sayılıyor ve Kalan'a giriyor."}</p>
+            {side !== origSide && <p className="v3-hint" style={{ margin: "-8px 4px 12px" }}>Taraf değişince Kalan yeniden hesaplanır. Kapalı dönemlerin rakamları değişmez.</p>}
+            {purposes && <Chips label="Tür" value={purpose} options={purposes} onChange={v => v && setPurpose(v)} wrap />}
+          </div>
+        </>}
+        {sided && purposes && !used ? null : used
+          ? <p className="v3-hint" style={{ margin: "0 4px 12px" }}>{ACCOUNT_TYPES.find(t => t.value === type)?.label}{currency !== "TRY" ? ` · ${currency}` : ""}. Kayıtları olan hesabın türü ve para birimi değiştirilemez{sided ? ", tarafını değiştirebilirsiniz." : "."}</p>
           : <>
-            <Chips label="Tür" value={type} options={ACCOUNT_TYPES} onChange={v => v && setType(v)} wrap />
+            {side !== "savings" && <Chips label="Tür" value={type} options={ACCOUNT_TYPES} onChange={v => v && setType(v)} wrap />}
             {!credit && !prepaid && <SelectField label="Para birimi" value={currency} onChange={setCurrency} options={CURRENCY_OPTIONS} />}
           </>}
         {a.opening && (
@@ -113,7 +132,7 @@ export function AccountEditSheet({ state, commit, onClose, id, onToast, today })
         )}
         {credit && <>
           <SelectField label="Hesap kesim günü" value={cutoff} onChange={setCutoff} options={DAYS_OPT}
-            hint="Ekstrenin kesildiği gün. Girilirse bloke ve ekstre dönemi buna göre hesaplanır." />
+            hint="Ekstrenin kesildiği gün. Girilirse ekstre dönemi buna göre hesaplanır." />
           <SelectField label="Son ödeme günü" value={payment} onChange={setPayment} options={DAYS_OPT}
             hint="Boş bırakılırsa kesimden 10 gün sonrası sayılır." />
           <Field label="Asgari ödeme oranı (%)" value={minRate} onChange={setMinRate} inputMode="decimal" placeholder="Örn: 40"
@@ -127,7 +146,8 @@ export function AccountEditSheet({ state, commit, onClose, id, onToast, today })
           </label>
         )}
         <ErrorText errors={errors} />
-        <Actions submit="Kaydet" onCancel={onClose} />
+        {missing && <p id="account-edit-why" className="v3-hint" style={{ margin: "0 4px 8px" }}>{missing}</p>}
+        <Actions submit="Kaydet" onCancel={onClose} disabled={!!missing} />
       </Form>
       {used
         ? <p className="v3-hint" style={{ margin: "12px 4px 0" }}>Bu hesapta kayıt olduğu için silinemez.</p>

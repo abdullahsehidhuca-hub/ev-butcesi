@@ -192,7 +192,7 @@ const PLACEHOLDER = { salary: "Örn: Ziraat maaş hesabı", savings: "Örn: Vade
 // Ayarlar'dan açılınca (side ve initialType yok) önce hesabın tarafı seçilir; taraf ve tür seçilmeden kaydedilmez.
 // Kurulum adımları tarafı side ile verir; hızlı eklemeden gelen initialType eski tür seçimini açar.
 // Birikim üçüncü taraftır: tür sorulmaz, hesap bütçe toplamına girmez.
-const SIDES = [{ value: "income", label: "Bütçe hesabı" }, { value: "savings", label: "Birikim hesabı" }, { value: "expense", label: "Gider takibi hesabı" }, { value: "card", label: "Kredi kartı" }];
+export const SIDES = [{ value: "income", label: "Bütçe hesabı" }, { value: "savings", label: "Birikim hesabı" }, { value: "expense", label: "Gider takibi hesabı" }, { value: "card", label: "Kredi kartı" }];
 
 export function AccountSheet({ state, commit, onClose, today, initialType, payMethod, side: fixedSide }) {
   const asks = !fixedSide && !initialType;
@@ -270,7 +270,7 @@ export function AccountSheet({ state, commit, onClose, today, initialType, payMe
         <Field label={credit ? "Güncel kart borcu" : "Bugünkü bakiye"} value={balance} onChange={setBalance} inputMode="decimal" placeholder="0,00"
           hint={credit ? "Bankanın gösterdiği borç; ödenmemiş harcamalar dahil." : prepaid ? "Kartta şu an yüklü tutar. Uygulama bu rakamdan devam eder." : "Bankada şu an görünen tutar. Uygulama bu rakamdan devam eder."} />
         {credit && <>
-          <SelectField label="Hesap kesim günü" value={cutoff} onChange={setCutoff} options={DAYS_OPT} hint="Ekstrenin kesildiği gün; bloke ve ekstre dönemi buna göre hesaplanır. Sonradan da girebilirsiniz." />
+          <SelectField label="Hesap kesim günü" value={cutoff} onChange={setCutoff} options={DAYS_OPT} hint="Ekstrenin kesildiği gün. Ekstre dönemi buna göre hesaplanır. Sonradan da girebilirsiniz." />
           <SelectField label="Son ödeme günü" value={payment} onChange={setPayment} options={DAYS_OPT} hint="Boş bırakılırsa kesimden 10 gün sonrası sayılır." />
         </>}
         <AllowanceFields f={allowance} sources={sources} />

@@ -317,15 +317,15 @@ export default function Ozet({ state, today, members = {}, overrides, open, onRe
       {closing && (
         <button type="button" className="v3-alert" style={{ textAlign: "left", width: "100%" }} onClick={() => open({ name: "close" })}>
           <strong>{periodLabel(closing.period)} dönemini kapatın{closing.waiting > 0 ? ` (+${closing.waiting} dönem daha bekliyor)` : ""}</strong>
-          {closing.open.length ? `${closing.open.length} ödeme açık kaldı: taşı, ertele ya da yok say.` : "Açık ödeme yok; dönemi tek dokunuşla dondurun."}
-          <span className="t-sub c-blue" style={{ fontWeight: 600 }}>Ay kapatmaya başla</span>
+          {closing.open.length ? `${closing.open.length} ödeme açık kaldı. Sonraki döneme taşıyabilir, erteleyebilir ya da yok sayabilirsiniz.` : "Açık ödeme yok. Dönemi tek dokunuşla kapatabilirsiniz."}
+          <span className="t-sub c-blue" style={{ fontWeight: 600 }}>Dönemi kapatmaya başla</span>
         </button>
       )}
 
       {carry && (
         <button type="button" className="v3-alert" style={{ textAlign: "left", width: "100%" }} onClick={() => open({ name: "carryover", period: carry.period })}>
           <strong>{periodLabel(carry.period)} devredeni karar bekliyor · {fmt(carry.amount)}</strong>
-          {carry.amount > 0 ? "Artan para serbest tutara eklenmedi: birikime aktarın ya da yok sayın." : "Açık kalan tutarın nasıl karşılanacağını seçin."}
+          {carry.amount > 0 ? "Artan para Kalan'a eklenmedi. Birikime aktarabilir ya da yok sayabilirsiniz." : "Açık kalan tutarın nasıl karşılanacağını seçin."}
           <span className="t-sub c-blue" style={{ fontWeight: 600 }}>Karar ver</span>
         </button>
       )}

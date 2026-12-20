@@ -1,5 +1,5 @@
 // Devreden karar ekranı: dönem kapanınca artan ya da açık kalan para için çoktan seçmeli karar.
-// Devreden serbest tutara eklenmez; seçenekler ve kuralları çekirdekte (src/core/carryover.js).
+// Devreden Kalan'a eklenmez; seçenekler ve kuralları çekirdekte (src/core/carryover.js).
 // Birikime aktar / birikimden karşıla / borç aldım seçilirse ikinci adımda tutar, cins ve hesap sorulur.
 // Verilmiş karar burada görünür ve geri alınıp yeniden seçilebilir (oluşan kayıtlar da silinir).
 import { useState } from "react";
@@ -9,9 +9,8 @@ import {
 import { Sheet, Field, SelectField, Chips, ErrorText, Actions, Form } from "../ui.jsx";
 import { parseAmount, amountText } from "../format.js";
 import { newId } from "../store.js";
-import { mainAccountId, periodLabel, nextPeriod, fmt } from "../selectors.js";
+import { mainAccountId, periodLabel, fmt } from "../selectors.js";
 
-const monthOf = p => periodLabel(p).split(" ")[0];
 const KINDS = [{ value: "TRY", label: "TL" }, { value: "USD", label: "Dolar" }, { value: "EUR", label: "Euro" }, { value: "XAU", label: "Altın (gram)" }];
 const UNIT = { TRY: "₺", USD: "$", EUR: "€", XAU: "gram" };
 const NEW = "_new";
@@ -21,7 +20,7 @@ export const CHOICE_TEXT = {
   saving: amount => amount > 0 ? "Birikime aktarıldı" : "Birikimden karşılandı",
   later: () => "Karar bekliyor",
   ignore: () => "Kayıt hatası; yok sayıldı",
-  nextBudget: () => "Sonraki ayın bütçesinden düşüldü",
+  nextBudget: () => "Sonraki dönemden düşüldü",
   debt: () => "Borç alındı; borçlara eklendi",
   ignoreError: () => "Kayıt hatası; yok sayıldı",
   ignoreOk: () => "Sorun değil; yok sayıldı"
@@ -31,14 +30,13 @@ export const choiceText = d => d ? CHOICE_TEXT[d.choice]?.(d.amount) || d.choice
 function surplusOptions(c) {
   return [
     { value: "saving", title: "Birikime aktarılsın", sub: "TL, döviz ya da altın olarak birikiminize eklenir." },
-    { value: "later", title: "Kararı sonra vereyim", sub: "Tutar karar bekliyor olarak görünür; serbest tutara eklenmez." },
+    { value: "later", title: "Kararı sonra vereyim", sub: "Tutar karar bekliyor olarak görünür, Kalan'a eklenmez." },
     { value: "ignore", title: "Kayıtlarda hata var, yok say", sub: "Tutar hiçbir yere taşınmaz." }
   ];
 }
 function deficitOptions(c) {
-  const next = monthOf(nextPeriod(c.period));
   return [
-    { value: "nextBudget", title: `${next} bütçemden düşülsün`, sub: `${next} döneminin serbest tutarı ${fmt(-c.amount)} azalır.` },
+    { value: "nextBudget", title: "Sonraki dönemden düşülsün", sub: `Sonraki dönemin Kalan tutarı ${fmt(-c.amount)} azalır.` },
     { value: "saving", title: "Birikimimden karşılansın", sub: "Seçtiğiniz birikim hesabından harcama hesabınıza aktarılır." },
     { value: "debt", title: "Borç aldım, borçlarıma eklensin", sub: "Borcun cinsi, tutarı ve vadesi sorulur; vadesinde ödemelerde görünür." },
     { value: "ignoreError", title: "Kayıtlarda hata var, bu açığı yok say", sub: "Açık taşınmaz. Eksik ya da yanlış kaydı işlemlerden düzeltebilirsiniz." },
@@ -94,7 +92,7 @@ export default function DevredenSheet({ state, commit, onClose, today, period, o
     };
     return (
       <Sheet title={`${periodLabel(period)} devredeni`} onClose={onClose}>
-        <p className="v3-sheet-text"><b>{c.amount > 0 ? `${monthOf(period)} ayından ${fmt(abs)} arttı.` : `${monthOf(period)} ayı ${fmt(abs)} açıkla kapandı.`}</b></p>
+        <p className="v3-sheet-text"><b>{c.amount > 0 ? `${periodLabel(period)} döneminden ${fmt(abs)} arttı.` : `${periodLabel(period)} dönemi ${fmt(abs)} açıkla kapandı.`}</b></p>
         <p className="v3-sheet-text">Karar: <b>{choiceText(d)}</b>{d.note ? ` · ${d.note}` : ""}{d.choice === "debt" ? ` · ${formatUnits(d.units, d.currency)}, vade ${d.dueDate}` : ""}</p>
         <p className="v3-hint">Kararı değiştirmek için geri alın: kararla oluşan aktarım, döviz/altın alımı ya da borç silinir ve seçenekler yeniden açılır.</p>
         <ErrorText errors={errors} />
@@ -115,7 +113,7 @@ export default function DevredenSheet({ state, commit, onClose, today, period, o
     );
   }
 
-  const title = surplus ? `${monthOf(period)} ayından ${fmt(abs)} arttı. Bu parayı ne yapalım?` : `${monthOf(period)} ayı ${fmt(abs)} açıkla kapandı. Bu açığı nasıl karşılayalım?`;
+  const title = surplus ? `${periodLabel(period)} döneminden ${fmt(abs)} arttı. Bu parayı ne yapalım?` : `${periodLabel(period)} dönemi ${fmt(abs)} açıkla kapandı. Bu açığı nasıl karşılayalım?`;
   const options = surplus ? surplusOptions(c) : deficitOptions(c);
   const needsDetails = choice === "saving" || choice === "debt";
   const decide = (input, before = s => s) => {
@@ -162,8 +160,8 @@ export default function DevredenSheet({ state, commit, onClose, today, period, o
     const tlMinor = kind === "TRY" ? unitsMinor : parseAmount(tlSpent);
     const kindLabel = KINDS.find(k => k.value === kind).label;
     const note = unitsMinor && tlMinor ? (kind === "TRY"
-      ? `${monthOf(period)} ayından devreden ${fmt(tlMinor)} birikime aktarıldı`
-      : `${monthOf(period)} ayından devreden ${fmt(tlMinor)} ile ${formatUnits(unitsMinor, kind)} alındı`) : null;
+      ? `${periodLabel(period)} döneminden devreden ${fmt(tlMinor)} birikime aktarıldı`
+      : `${periodLabel(period)} döneminden devreden ${fmt(tlMinor)} ile ${formatUnits(unitsMinor, kind)} alındı`) : null;
     const warning = carryoverCardWarning(state, period, { rates });
     const goals = Object.values(state.goals || {}).filter(g => !g.archived && g.id !== CARRYOVER_GOAL_ID);
     const onKind = k => { const v = k || "TRY"; setKind(v); setUnits(v === "TRY" ? amountText(abs) : ""); setTlSpent(amountText(abs)); setToAccountId(accounts.find(a => a.currency === v && a.id !== main)?.id || NEW); };
@@ -178,12 +176,12 @@ export default function DevredenSheet({ state, commit, onClose, today, period, o
     return (
       <Sheet title="Birikime aktar" onClose={onClose}>
         {back}
-        <p className="v3-sheet-text">{monthOf(period)} ayından devreden <b className="num">{fmt(abs)}</b> birikime aktarılıyor.</p>
+        <p className="v3-sheet-text">{periodLabel(period)} döneminden devreden <b className="num">{fmt(abs)}</b> birikime aktarılıyor.</p>
         <Form onSubmit={save}>
           <Chips label="Birikim cinsi" options={KINDS} value={kind} onChange={onKind} wrap />
           {kind !== "TRY" && (
             <Field label="Harcanan TL" value={tlSpent} onChange={setTlSpent} inputMode="decimal" placeholder="0,00"
-              hint="Devredenin tamamı ya da bir kısmı. Kalanı TL hesabında kalır; serbest tutara eklenmez." />
+              hint="Devredenin tamamı ya da bir kısmı. Kalanı TL hesabında kalır, Kalan'a eklenmez." />
           )}
           <Field label={`Alınan miktar (${UNIT[kind]})`} value={units} onChange={setUnits} inputMode="decimal" placeholder="0"
             hint={kind === "TRY" ? "Devredenin tamamı ya da bir kısmı." : "Aldığınız miktarı kendi cinsinden yazın; devredenle birebir eşleşmesi gerekmez."} invalid={!!errors} />
@@ -198,7 +196,7 @@ export default function DevredenSheet({ state, commit, onClose, today, period, o
           {warning && (
             <p className="v3-alert" role="status" style={{ margin: "8px 0" }}>
               <strong>{periodLabel(warning.period)} kart ekstresi {fmt(warning.load)}</strong>
-              O dönemin beklenen geliri ödemeleri ve ekstreyi {fmt(warning.short)} eksik karşılıyor. Gerekirse sonra birikimden serbest tutara aktarabilirsiniz.
+              O dönemin beklenen geliri ödemeleri ve ekstreyi {fmt(warning.short)} eksik karşılıyor. Gerekirse sonra birikimden bütçe hesabına aktarabilirsiniz.
             </p>
           )}
           <ErrorText errors={errors} />
@@ -264,7 +262,7 @@ export default function DevredenSheet({ state, commit, onClose, today, period, o
         <Field label={`Tutar (${UNIT[kind]})`} value={units} onChange={setUnits} inputMode="decimal" placeholder="0"
           hint={tl ? `Girilen kura göre yaklaşık ${fmt(tl)}.` : kind === "TRY" ? null : "Borcu kendi cinsinden yazın."} invalid={!!errors} />
         <Field label="Vade tarihi" type="date" value={dueDate} onChange={setDueDate} />
-        <Field label="Kimden alındı (isteğe bağlı)" value={lender} onChange={setLender} placeholder="Örneğin Annem" />
+        <Field label="Kimden alındı (isteğe bağlı)" value={lender} onChange={setLender} placeholder="Kimden aldığınızı yazabilirsiniz." />
         <SelectField label="Geri ödenecek hesap" value={toAccountId} onChange={setToAccountId}
           options={payAccounts.map(a => ({ value: a.id, label: `${a.name}${a.currency !== "TRY" ? ` · ${a.currency}` : ""}` }))} />
         <ErrorText errors={errors} />

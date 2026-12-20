@@ -17,8 +17,8 @@ export default async function ({ click, check, has, sleep, esc, evalJs, text }) 
   const satir = await evalJs("document.querySelectorAll('.v3-sheet .li').length");
   console.log("  işlem satırı:", satir); if (!(satir >= 5)) throw new Error("işlem listesi boş");
   await esc(); await sleep(300);
-  if ((await body()).includes("Ekstreye girecek harcama")) { console.log(await click("Ekstreye girecek harcama")); await sleep(400); await check("Kart blokesi"); await esc(); await sleep(300); }
-  if ((await body()).includes("dönemini kapatın")) { console.log(await click("dönemini kapatın")); await sleep(400); await check("Ay kapatma"); await esc(); await sleep(300); }
+  if ((await body()).includes("Ekstreye girecek harcama")) { console.log(await click("Ekstreye girecek harcama")); await sleep(400); await check("Ekstreye girecek harcama ·"); await esc(); await sleep(300); }
+  if ((await body()).includes("dönemini kapatın")) { console.log(await click("dönemini kapatın")); await sleep(400); await check("Dönemi kapat"); await esc(); await sleep(300); }
 
   console.log(await click("Ödemeler", ".tabs button")); await sleep(500); await check("Ödemeler");
   await has("Kalan ödeme", "Kalan ödeme özeti");
@@ -30,7 +30,7 @@ export default async function ({ click, check, has, sleep, esc, evalJs, text }) 
 
   console.log(await click("Rapor", ".tabs button")); await sleep(500); await check("Rapor");
   await has("Harcandı", "Harcandı kartı");
-  await has("Son 6 ay harcama", "Trend kartı");
+  await has("Son 6 dönemde harcama", "Trend kartı");
   const kategori = await evalJs("[...document.querySelectorAll('main .li')].length");
   console.log("  kategori / satır:", kategori); if (!(kategori >= 3)) throw new Error("rapor satırları boş");
   console.log(await click("Önceki dönem")); await sleep(400); await check("Rapor · önceki dönem");
