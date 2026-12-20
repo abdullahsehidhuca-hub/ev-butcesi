@@ -4,7 +4,10 @@
 // Birden çok bütçe takip eden kişi açılışta bütçesini seçer (BudgetPicker, onaylı taslak 2 · Renkle tanınan bütçeler).
 // Formlar HesapSheet'tedir; buradaki düğmeler onu ilgili kipte açar. Düzen onaylı taslak 4'tür: içerik ekranın altında.
 // Her seçenek karşılamadaki gibi kendi kartıdır (v3-gate-card); yalnız ana yol (Giriş yap, Bütçe kur) parlak mavi karttır.
+// Test sürümünde (testTools.js) kartların altında "Test ekranları" bağlantısı durur: emülatör ve simülatör derlemesinde
+// adres çubuğu olmadığı için örnek veriyle girişsiz denemenin tek yoludur. Üretim derlemesinde görünmez.
 import { SetupIcon, Icon } from "../components/ui.jsx";
+import { TEST_TOOLS } from "../testTools.js";
 
 function Choice({ icon, color, title, sub, onClick, primary }) {
   return (
@@ -53,6 +56,9 @@ export default function Giris({ status, email, open }) {
             <Choice icon="people" color="green" title="Davet kodum var" sub="Paylaşılan bir bütçeye katılın" onClick={() => open("invite")} />
           </>}
         </section>}
+      {TEST_TOOLS && status !== "loading" && (
+        <a className="pill" href="/?test" style={{ justifyContent: "center", minHeight: 44, textDecoration: "none" }}>Test ekranları</a>
+      )}
     </>
   );
 }

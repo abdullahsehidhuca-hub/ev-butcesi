@@ -1,6 +1,8 @@
 // Android Emulator geliştirme döngüsü (ios-simulator.mjs'in karşılığı): web paketini derler, Capacitor ile android/
 // projesine kopyalar, Gradle ile hata ayıklama APK'sı derler, sanal cihazı açar, uygulamayı yükleyip başlatır ve
 // ekran görüntüsü alır. Her düzenlemeden sonra "npm run android:emu" ile çalıştırılır; Google hesabı gerekmez.
+// Web paketi test araçlarıyla (VITE_TEST_ARACLARI=1, testTools.js) derlenir: giriş ekranındaki "Test ekranları"
+// bağlantısı örnek veriyle girişsiz açılır. Google Play paketi (android-paket.mjs) bu değişken olmadan yeniden derler.
 //
 // Kullanım: node scripts/android-emulator.mjs [--avd Pixel_10_Pro_XL] [--no-build] [--shot <dosya.png>]
 //   --avd      : sanal cihaz adı (varsayılan: Pixel_10_Pro_XL, yoksa ilk sanal cihaz)
@@ -37,9 +39,9 @@ const avd = avds.includes(avdArg) ? avdArg : avds[0];
 if (!avd) { console.error("Sanal cihaz yok; Android Studio > Virtual Device Manager > + ile bir Pixel oluşturun."); process.exit(1); }
 console.log(`Sanal cihaz: ${avd}`);
 
-// 2) Web paketi ve Capacitor eşitlemesi.
+// 2) Web paketi (test araçlarıyla) ve Capacitor eşitlemesi.
 if (!noBuild) {
-  run("npm", ["run", "build"]);
+  run("npm", ["run", "build"], { env: { ...androidEnv, VITE_TEST_ARACLARI: "1" } });
   run("npx", ["cap", "sync", "android"]);
 }
 
