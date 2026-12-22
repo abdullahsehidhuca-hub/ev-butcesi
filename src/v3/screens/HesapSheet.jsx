@@ -60,7 +60,7 @@ export default function HesapSheet({ cloud, onClose, onDone, start, api = family
   // Doğrulanmış e-postayla bütçeye katılır; doğrulanmamışsa doğrulama adımına geçer.
   const finishJoin = async (u, found) => {
     if (!(await refreshVerified(u))) {
-      if (mode === "verify") throw new Error("E-postanız henüz doğrulanmadı. Size gönderdiğimiz bağlantıya dokunun. Gelmediyse “Bağlantıyı tekrar gönder”i seçin.");
+      if (mode === "verify") throw new Error("E-postanız henüz doğrulanmadı. Gelen kutunuzdaki iletiden bağlantıya dokunun. Ulaşmadıysa yenisini isteyin.");
       try { await resendVerification(u); } catch { /* "Bağlantıyı tekrar gönder" ile yeniden denenir */ }
       go("verify");
       return;
@@ -81,7 +81,7 @@ export default function HesapSheet({ cloud, onClose, onDone, start, api = family
   const checkCode = () => run(async () => {
     const found = await findInvitation();
     // Kurallar da denetler: davet yalnız davetteki e-postayla açılmış ve doğrulanmış hesaba geçer.
-    if (user && user.email?.toLowerCase() !== String(found.email || "").toLowerCase()) throw new Error(`Bu davet ${found.email} adresi için. Farklı bir e-postayla giriş yapıp o adresi kullanın.`);
+    if (user && user.email?.toLowerCase() !== String(found.email || "").toLowerCase()) throw new Error(`Bu davet ${found.email} adresine gönderilmiş. Katılmak için o e-postayla giriş yapın.`);
     savePref(PENDING_INVITE_KEY, cleanCode);
     setInv(found); setInviteEmail(found.email);
     if (user) await finishJoin(user, found);

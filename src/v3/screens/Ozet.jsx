@@ -458,7 +458,7 @@ export default function Ozet({ state, today, members = {}, overrides, open, onRe
                 {it.auto && it.variableAmount && !it.actual && (
                   <button type="button" className="t-sub c-blue" style={{ minHeight: 44, padding: "0 4px", fontWeight: 500, flex: "none" }} aria-label={`Gerçek tutarı gir: ${it.name}`} onClick={() => onPay(it)}>Gerçek tutarı gir</button>
                 )}
-                {it.auto ? <span className="auto-tag">oto</span> : <Check on={false} onClick={() => onPay(it)} label={`${it.name} ${income ? "alındı" : "ödendi"} olarak işaretle`} />}
+                {it.auto ? <span className="auto-tag">Otomatik ödenir</span> : <Check on={false} onClick={() => onPay(it)} label={`${it.name} ${income ? "alındı" : "ödendi"} olarak işaretle`} />}
               </div>
             );
           })}
@@ -467,10 +467,10 @@ export default function Ozet({ state, today, members = {}, overrides, open, onRe
       ) : (
         <section className="list" aria-label="Son işlemler" style={{ "--inset": "64px" }}>
           {rec.map(t => <TxRow key={t.id} t={t} state={state} member={memberList.length > 1 ? members[t.createdBy] : null} onClick={() => open({ name: "tx", id: t.id })} />)}
-          {!rec.length && <p className="t-sub" style={{ margin: 0, padding: 16 }}>Henüz işlem yok. Sağ alttaki + ile ilk harcamanızı ekleyin.</p>}
+          {!rec.length && <p className="t-sub" style={{ margin: 0, padding: 16 }}>Henüz işlem yok. “+” düğmesine dokunarak ilk harcamanızı ekleyebilirsiniz.</p>}
           {rec.length > 0 && (
             <button type="button" className="li" onClick={() => open({ name: "txlist" })} style={{ justifyContent: "center" }}>
-              <span className="t-sub c-blue" style={{ fontWeight: 600 }}>Tüm işlemler · ara, düzenle, sil</span>
+              <span className="t-sub c-blue" style={{ fontWeight: 600 }}>Tüm işlemleri göster</span>
             </button>
           )}
         </section>

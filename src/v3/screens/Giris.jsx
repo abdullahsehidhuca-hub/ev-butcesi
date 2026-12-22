@@ -57,7 +57,7 @@ export default function Giris({ status, email, open }) {
           </>}
         </section>}
       {TEST_TOOLS && status !== "loading" && (
-        <a className="pill" href="/?test" style={{ justifyContent: "center", minHeight: 44, textDecoration: "none" }}>Test ekranları</a>
+        <a className="v3-link" href="/?test" style={{ alignSelf: "center", minHeight: 44, textDecoration: "none" }}>Test ekranları</a>
       )}
     </>
   );

@@ -78,7 +78,7 @@ input { font: inherit; color: inherit; }
 .check { width: 44px; height: 44px; margin: -9px -9px -9px 0; display: grid; place-items: center; flex: none; }
 .check span { width: 26px; height: 26px; border-radius: 13px; border: 2px solid var(--gray4); display: grid; place-items: center; }
 .check.on span { background: var(--green); border-color: var(--green); color: #fff; }
-.auto-tag { font-size: var(--fs-meta); color: var(--label3); font-weight: 600; width: 34px; text-align: center; }
+.auto-tag { font-size: var(--fs-meta); color: var(--label3); font-weight: 600; flex: none; min-width: 34px; max-width: 72px; line-height: 1.2; text-align: center; }
 
 .pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 22px; padding: 0 16px; min-height: 44px; font-weight: 600; font-size: var(--fs-sub); }
 .pill.blue { background: var(--blue); color: #fff; }
