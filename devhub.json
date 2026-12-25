@@ -1,0 +1,31 @@
+{
+  "sürüm": 1,
+  "ana platform": "android",
+  "kurulum komutu": "npm ci",
+  "platform": {
+    "iphone": {
+      "derleme komutu": "",
+      "açma komutu": ""
+    },
+    "android": {
+      "derleme komutu": "cd android && ./gradlew assembleDebug",
+      "açma komutu": ""
+    },
+    "web": {
+      "derleme komutu": "npm run build",
+      "açma komutu": ""
+    }
+  },
+  "Deneme ortamı": {
+    "başlat": "",
+    "durdur": "",
+    "sıfırla": "",
+    "adres": "",
+    "portlar": [],
+    "hesap yoklama komutu": "",
+    "denetim kaydı komutu": ""
+  },
+  "kural testi komutu": "npm run test:rules",
+  "motor testi komutu": "npm test",
+  "arka uç yayını komutu": ""
+}
